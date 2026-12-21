@@ -28,6 +28,7 @@ export type SalesEvent = Omit<CheckInEvent, "tickets"> & {
   refunded: number;
   salesCents: number;
   refundedCents: number;
+  platformFeeCents: number;
 };
 export type SalesCatalog = {
   organizerName?: string;

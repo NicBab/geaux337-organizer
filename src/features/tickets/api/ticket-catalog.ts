@@ -15,6 +15,7 @@ type EventFixture = Omit<CheckInEvent, "startsAt"> & {
   dayOffset: number;
   hour: number;
   priceCents: number;
+  platformFeeCents: number;
 };
 type OrganizationFixture = {
   id: string;
@@ -39,15 +40,20 @@ function isEvent(value: unknown): value is EventFixture {
   const row = value as Record<string, unknown>;
   return (
     ["id", "title", "venue"].every((key) => typeof row[key] === "string") &&
-    ["dayOffset", "hour", "priceCents", "capacity"].every(
+    ["dayOffset", "hour", "priceCents", "capacity", "platformFeeCents"].every(
       (key) => typeof row[key] === "number" && Number.isSafeInteger(row[key]),
     ) &&
     typeof row.capacity === "number" &&
     row.capacity > 0 &&
     typeof row.priceCents === "number" &&
     row.priceCents >= 0 &&
+    typeof row.platformFeeCents === "number" &&
+    row.platformFeeCents >= 0 &&
     Array.isArray(row.tickets) &&
     row.tickets.every(isAdmission) &&
+    row.platformFeeCents <=
+      row.tickets.filter((ticket) => ticket.status !== "refunded").length *
+        row.priceCents &&
     row.tickets.filter((ticket) => ticket.status !== "refunded").length <=
       row.capacity
   );
@@ -146,6 +152,7 @@ export async function getSalesCatalog(): Promise<SalesCatalog> {
           .length,
         salesCents: sold * event.priceCents,
         refundedCents: refunded * event.priceCents,
+        platformFeeCents: event.platformFeeCents,
       };
     }),
   };

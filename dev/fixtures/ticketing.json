@@ -7,7 +7,7 @@
       {
         "id": "preview-art",
         "title": "Beginner Watercolor Class",
-        "venue": "Sample Arts Space \u00b7 Lafayette",
+        "venue": "Sample Arts Space · Lafayette",
         "dayOffset": 1,
         "hour": 19,
         "capacity": 12,
@@ -37,12 +37,13 @@
             "code": "GEAUX-PREVIEW-A6",
             "status": "refunded"
           }
-        ]
+        ],
+        "platformFeeCents": 250
       },
       {
         "id": "preview-pottery",
         "title": "Intro to Pottery",
-        "venue": "Sample Arts Space \u00b7 Lafayette",
+        "venue": "Sample Arts Space · Lafayette",
         "dayOffset": 2,
         "hour": 13,
         "capacity": 10,
@@ -56,7 +57,8 @@
             "code": "GEAUX-PREVIEW-P2",
             "status": "valid"
           }
-        ]
+        ],
+        "platformFeeCents": 120
       }
     ]
   },
@@ -68,7 +70,7 @@
       {
         "id": "preview-cooking",
         "title": "Cajun Cooking Workshop",
-        "venue": "Sample Kitchen \u00b7 Youngsville",
+        "venue": "Sample Kitchen · Youngsville",
         "dayOffset": 1,
         "hour": 11,
         "capacity": 8,
@@ -86,7 +88,8 @@
             "code": "GEAUX-PREVIEW-C3",
             "status": "used"
           }
-        ]
+        ],
+        "platformFeeCents": 120
       }
     ]
   }
