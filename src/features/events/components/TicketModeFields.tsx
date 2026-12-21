@@ -170,11 +170,35 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
               )}
             </div>
           </div>
+          <div className="mt-4">
+            <Label htmlFor="max-per-order">Maximum tickets per order</Label>
+            <Input
+              id="max-per-order"
+              type="number"
+              min="1"
+              max="100"
+              step="1"
+              value={values.max_per_order}
+              onChange={(event) =>
+                onChange("max_per_order", event.target.value)
+              }
+              aria-invalid={!!errors.max_per_order}
+              className="mt-2 h-11 max-w-[220px] rounded-xl bg-background"
+            />
+            {errors.max_per_order && (
+              <p role="alert" className="mt-1.5 text-xs text-destructive">
+                {errors.max_per_order}
+              </p>
+            )}
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Checkout will also be limited to remaining spots.
+            </p>
+          </div>
           <div className="mt-4 flex gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             Native payments and organizer payouts will require Stripe Connect.
-            You can preview capacity and pricing now, but cannot submit a
-            native-ticket event for publication.
+            You can preview capacity and pricing now, but cannot publish a
+            native-ticket event.
           </div>
         </div>
       )}

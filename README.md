@@ -1,6 +1,6 @@
-# Geaux337 Organizer — UI Batch 01
+# Geaux337 Organizer — Authentication Batch 02
 
-Independent Next.js App Router project using the existing Novaris frontend standard and the consumer app's approved brand palette. This is an organizer workspace UI, not a production authentication or payment integration.
+Independent Next.js App Router project using the existing Novaris frontend standard and the consumer app's approved brand palette. This is an organizer workspace with Clerk and server-enforced organizer activation. Event persistence and payments remain deferred.
 
 ## Start locally
 
@@ -13,6 +13,10 @@ npm run dev
 
 Open http://localhost:3002.
 
+## Authentication setup
+
+Copy `.env.example` to `.env.local` only when missing. Use the same Clerk instance and origins as the consumer and admin apps. With Clerk disabled, signed out, or without active organizer authorization, the workspace is inaccessible. Production cross-origin Clerk session behavior must be verified with actual deployment domains.
+
 ## UI modules
 
 - Dashboard: publication status, upcoming listings, illustrative engagement metrics and shortcuts.
@@ -20,7 +24,7 @@ Open http://localhost:3002.
 - Calendar: monthly calendar and day-specific event list using America/Chicago.
 - Analytics: sample event views, saves, and ticket-link clicks by event; clicks are not sales.
 - Team and Settings: UI foundation for organization roles, contact profile, account security and future Stripe Connect payouts.
-- Login/register: Clerk-ready but deliberately not connected.
+- Login/register: Clerk verifies the existing consumer identity. Register routes to the consumer organizer application; only activated organizers may access the workspace.
 
 ### Ticketing at launch
 

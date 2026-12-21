@@ -23,10 +23,11 @@ import { EventDetailsFields } from "./EventDetailsFields";
 import { EventScheduleFields } from "./EventScheduleFields";
 import { EventImageField } from "./EventImageField";
 import { TicketModeFields } from "./TicketModeFields";
+import { PromotionFields } from "./PromotionFields";
 import { EventStatusBadge } from "./EventStatusBadge";
-import type { EventStatus, OrganizerEvent } from "../events.types";
+import type { OrganizerEvent } from "../events.types";
 export function EventEditor({ eventId }: { eventId?: string }) {
-  const { events, preview } = useEventCatalog();
+  const { events, preview, unavailable } = useEventCatalog();
   const event = events.find((e) => e.id === eventId);
   if (eventId && !event)
     return (
@@ -42,7 +43,11 @@ export function EventEditor({ eventId }: { eventId?: string }) {
       </div>
     );
   return (
-    <EditorForm key={eventId ?? "create"} event={event} preview={preview} />
+    <EditorForm
+      key={eventId ?? "create"}
+      event={event}
+      preview={preview && !unavailable}
+    />
   );
 }
 function EditorForm({
@@ -58,11 +63,13 @@ function EditorForm({
   const { values, errors, set, build } = form;
   const [notice, setNotice] = useState("");
   const blocked = values.ticket_mode === "native";
-  const complete = event?.status === "cancelled";
-  function apply(status: EventStatus) {
+  const promoted = values.promotion_plan !== "standard";
+  const complete =
+    event?.status === "cancelled" || event?.status === "rejected";
+  function apply(status: "draft" | "published") {
     setNotice("");
     if (!preview || complete) return;
-    if (status === "pending_review" && blocked) {
+    if (status === "published" && blocked) {
       setNotice(
         "Native ticketing is reserved for a later release; save this event as a draft.",
       );
@@ -73,16 +80,19 @@ function EditorForm({
       setNotice("Please review the marked fields before continuing.");
       return;
     }
-    save(result);
+    if (!save(result)) {
+      setNotice("This event cannot be changed in the current preview.");
+      return;
+    }
     setNotice(
       status === "draft"
         ? "Draft updated in this UI preview only."
-        : "Event now in review in this local UI preview. Nothing was submitted to a server.",
+        : "Published in this local preview with no review required. Nothing was published to the live Geaux337 feed.",
     );
     if (!event) router.push(`/events/${result.id}`);
   }
   function remove() {
-    if (!event || !preview) return;
+    if (!event || !preview || complete) return;
     if (
       !window.confirm(
         event.status === "draft"
@@ -117,7 +127,7 @@ function EditorForm({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          apply("pending_review");
+          apply("published");
         }}
         className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]"
       >
@@ -125,6 +135,11 @@ function EditorForm({
           <EventDetailsFields values={values} errors={errors} onChange={set} />
           <EventScheduleFields values={values} errors={errors} onChange={set} />
           <TicketModeFields values={values} errors={errors} onChange={set} />
+          <PromotionFields
+            value={values.promotion_plan}
+            onChange={(plan) => set("promotion_plan", plan)}
+            disabled={complete}
+          />
         </fieldset>
         <div className="min-w-0 space-y-5">
           <EventImageField
@@ -141,8 +156,14 @@ function EditorForm({
               </p>
             </div>
             <div className="p-4">
-              <div className="flex gap-3">
-                <div className="size-24 shrink-0 overflow-hidden rounded-xl bg-muted">
+              <div className={promoted ? "space-y-3" : "flex gap-3"}>
+                <div
+                  className={
+                    promoted
+                      ? "aspect-video overflow-hidden rounded-xl bg-muted"
+                      : "size-24 shrink-0 overflow-hidden rounded-xl bg-muted"
+                  }
+                >
                   <MediaImage
                     src={values.image_url}
                     alt=""
@@ -150,6 +171,11 @@ function EditorForm({
                   />
                 </div>
                 <div className="min-w-0">
+                  {promoted && (
+                    <span className="mb-2 inline-flex rounded-full bg-brand-soft px-2 py-1 text-[10px] font-semibold text-brand">
+                      Promoted · preview
+                    </span>
+                  )}
                   <p className="text-[10px] font-bold tracking-wide text-brand uppercase">
                     {values.category} ·{" "}
                     {values.ticket_mode === "none"
@@ -181,7 +207,9 @@ function EditorForm({
               )}
               {values.ticket_mode === "native" && (
                 <div className="mt-3 rounded-xl bg-muted p-2.5 text-xs font-medium text-muted-foreground">
-                  {values.capacity || "—"} spots · Native ticketing preview
+                  {values.capacity || "—"} spots · Up to{" "}
+                  {values.max_per_order || "—"} per order · Native ticketing
+                  preview
                 </div>
               )}
             </div>
@@ -190,8 +218,8 @@ function EditorForm({
             <h2 className="text-base font-semibold">Publication</h2>
             <p className="mt-2 flex gap-2 text-xs leading-relaxed text-muted-foreground">
               <Clock className="mt-0.5 size-4 shrink-0" />
-              Events are intended to enter platform review before appearing
-              publicly.
+              Approved, activated organizers can publish directly. Geaux337
+              administrators may reject or remove listings.
             </p>
             <div className="mt-5 grid gap-2">
               <Button
@@ -212,7 +240,7 @@ function EditorForm({
                 }
               >
                 <Send className="size-4" />
-                Submit for review
+                Publish event
               </Button>
               {event && !complete && (
                 <Button
@@ -234,6 +262,12 @@ function EditorForm({
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                 {notice}
               </div>
+            )}
+            {event?.status === "rejected" && (
+              <p className="mt-3 text-xs text-destructive">
+                This listing was rejected by a platform administrator. Contact
+                Geaux337 for assistance.
+              </p>
             )}
             {!preview && (
               <p className="mt-3 text-xs text-muted-foreground">

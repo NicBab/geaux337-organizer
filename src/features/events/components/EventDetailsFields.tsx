@@ -44,6 +44,33 @@ export function EventDetailsFields({ values, errors, onChange }: Props) {
             </p>
           )}
         </div>
+        <div>
+          <Label htmlFor="event-website">Business website URL (optional)</Label>
+          <Input
+            id="event-website"
+            type="url"
+            inputMode="url"
+            value={values.website_url}
+            onChange={(e) => onChange("website_url", e.target.value)}
+            placeholder="https://yourbusiness.com"
+            className="mt-2 h-11 rounded-xl bg-background"
+            maxLength={2048}
+            aria-invalid={!!errors.website_url}
+            aria-describedby="event-website-help"
+          />
+          <p
+            id="event-website-help"
+            role={errors.website_url ? "alert" : undefined}
+            className={
+              errors.website_url
+                ? "mt-1.5 text-xs text-destructive"
+                : "mt-1.5 text-xs text-muted-foreground"
+            }
+          >
+            {errors.website_url ??
+              "Link to your business or organization's website, separate from ticket purchases."}
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="event-category">Category</Label>

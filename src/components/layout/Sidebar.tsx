@@ -7,16 +7,19 @@ import {
   ChevronRight,
   LayoutDashboard,
   CalendarDays,
+  Ticket,
   Settings,
   Users,
-  ExternalLink,
+  ArrowLeft,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/class-names";
+import { clientUrl } from "@/config/auth";
 
 const main = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/events", label: "Events", icon: CalendarDays },
+  { href: "/ticketing", label: "Ticketing", icon: Ticket },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
 ];
@@ -112,20 +115,12 @@ export function Sidebar({
       </nav>
       <div className="border-t border-border p-3">
         <a
-          href="https://geaux337.com"
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          href={clientUrl + "/profile"}
+          className="flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft"
         >
-          <ExternalLink className="h-4 w-4" />
-          Visit Geaux337
+          <ArrowLeft className="h-4 w-4" />
+          Back to Geaux337
         </a>
-        <Link
-          href="/login"
-          className="flex h-10 items-center rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft"
-        >
-          Sign in
-        </Link>
       </div>
     </aside>
   );

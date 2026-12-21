@@ -1,0 +1,93 @@
+[
+  {
+    "id": "preview-org-art",
+    "name": "Sample Arts Studio",
+    "ownerPreview": true,
+    "events": [
+      {
+        "id": "preview-art",
+        "title": "Beginner Watercolor Class",
+        "venue": "Sample Arts Space \u00b7 Lafayette",
+        "dayOffset": 1,
+        "hour": 19,
+        "capacity": 12,
+        "priceCents": 2500,
+        "tickets": [
+          {
+            "code": "GEAUX-PREVIEW-A1",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-A2",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-A3",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-A4",
+            "status": "used"
+          },
+          {
+            "code": "GEAUX-PREVIEW-A5",
+            "status": "used"
+          },
+          {
+            "code": "GEAUX-PREVIEW-A6",
+            "status": "refunded"
+          }
+        ]
+      },
+      {
+        "id": "preview-pottery",
+        "title": "Intro to Pottery",
+        "venue": "Sample Arts Space \u00b7 Lafayette",
+        "dayOffset": 2,
+        "hour": 13,
+        "capacity": 10,
+        "priceCents": 3000,
+        "tickets": [
+          {
+            "code": "GEAUX-PREVIEW-P1",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-P2",
+            "status": "valid"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "preview-org-food",
+    "name": "Sample Cajun Cooking Studio",
+    "ownerPreview": false,
+    "events": [
+      {
+        "id": "preview-cooking",
+        "title": "Cajun Cooking Workshop",
+        "venue": "Sample Kitchen \u00b7 Youngsville",
+        "dayOffset": 1,
+        "hour": 11,
+        "capacity": 8,
+        "priceCents": 2000,
+        "tickets": [
+          {
+            "code": "GEAUX-PREVIEW-C1",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-C2",
+            "status": "valid"
+          },
+          {
+            "code": "GEAUX-PREVIEW-C3",
+            "status": "used"
+          }
+        ]
+      }
+    ]
+  }
+]

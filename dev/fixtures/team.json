@@ -1,0 +1,22 @@
+[
+  {
+    "id": "preview-owner",
+    "name": "Business Owner",
+    "role": "owner",
+    "status": "active"
+  },
+  {
+    "id": "preview-staff-1",
+    "name": "Sample Staff Member",
+    "phone": "+13375550101",
+    "role": "staff",
+    "status": "active"
+  },
+  {
+    "id": "preview-staff-2",
+    "name": "Sample Invitation",
+    "phone": "+13375550102",
+    "role": "staff",
+    "status": "invited"
+  }
+]

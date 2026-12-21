@@ -1,4 +1,5 @@
 "use client";
+import { UserButton } from "@clerk/nextjs";
 import { Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,6 +8,7 @@ import { buttonClass } from "@/components/ui/Button";
 const titles: Record<string, string> = {
   "/": "Dashboard",
   "/events": "Events",
+  "/ticketing": "Ticketing",
   "/calendar": "Calendar",
   "/analytics": "Analytics",
   "/team": "Team",
@@ -32,6 +34,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <ThemeMenu />
+        <UserButton />
         {!pathname.startsWith("/events/") && (
           <Link href="/events/new" className={buttonClass("primary")}>
             <Plus className="h-4 w-4" />

@@ -19,6 +19,11 @@ const statusConfig: Record<
     className: "bg-bayou/10 text-bayou",
     dot: "bg-bayou",
   },
+  rejected: {
+    label: "Rejected",
+    className: "bg-destructive/10 text-destructive",
+    dot: "bg-destructive",
+  },
   cancelled: {
     label: "Cancelled",
     className: "bg-destructive/10 text-destructive",

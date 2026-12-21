@@ -1,3 +1,5 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { clerkConfigured, clerkAppearance, clientUrl } from "@/config/auth";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
@@ -25,7 +27,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
       <body>
-        <AppProviders>{children}</AppProviders>
+        {clerkConfigured ? (
+          <ClerkProvider
+            appearance={clerkAppearance}
+            signInUrl={clientUrl + "/login"}
+            signUpUrl={clientUrl + "/register"}
+          >
+            <AppProviders>{children}</AppProviders>
+          </ClerkProvider>
+        ) : (
+          <AppProviders>{children}</AppProviders>
+        )}
       </body>
     </html>
   );

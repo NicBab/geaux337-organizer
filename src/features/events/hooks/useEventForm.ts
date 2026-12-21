@@ -50,8 +50,11 @@ function initial(event?: OrganizerEvent): EventFormValues {
     age_info: event?.age_info ?? "All ages",
     image_url: event?.image_url ?? "",
     ticket_mode: event?.ticket_mode ?? "none",
+    promotion_plan: event?.promotion_plan ?? "standard",
+    website_url: event?.website_url ?? "",
     ticket_url: event?.ticket_url ?? "",
     price: event ? String(event.price) : "",
+    max_per_order: String(event?.max_per_order ?? 6),
     capacity: event?.capacity === undefined ? "" : String(event.capacity),
   };
 }
@@ -107,6 +110,8 @@ export function useEventForm(event?: OrganizerEvent) {
       !secureUrl(values.ticket_url.trim())
     )
       next.ticket_url = "Enter a full HTTPS ticket URL.";
+    if (values.website_url.trim() && !secureUrl(values.website_url.trim()))
+      next.website_url = "Enter a full HTTPS business website URL.";
     const price = values.price.trim() === "" ? 0 : Number(values.price);
     if (
       (native || external) &&
@@ -116,6 +121,14 @@ export function useEventForm(event?: OrganizerEvent) {
         !/^\d+(\.\d{1,2})?$/.test(values.price.trim() || "0"))
     )
       next.price = "Enter a valid price with up to 2 decimal places.";
+    const maxPerOrder = Number(values.max_per_order);
+    if (
+      native &&
+      (!Number.isSafeInteger(maxPerOrder) ||
+        maxPerOrder < 1 ||
+        maxPerOrder > 100)
+    )
+      next.max_per_order = "Enter a whole-number limit from 1 to 100.";
     const capacity = Number(values.capacity);
     if (
       native &&
@@ -145,8 +158,14 @@ export function useEventForm(event?: OrganizerEvent) {
       age_info: values.age_info,
       image_url: values.image_url || undefined,
       ticket_mode: values.ticket_mode,
+      promotion_plan:
+        values.promotion_plan === "standard"
+          ? undefined
+          : values.promotion_plan,
+      website_url: values.website_url.trim() || undefined,
       ticket_url: external ? values.ticket_url.trim() : undefined,
       price: external || native ? price : 0,
+      max_per_order: native ? maxPerOrder : undefined,
       capacity: native && capacity > 0 ? capacity : undefined,
       remaining: native && capacity > 0 ? capacity : undefined,
       views: event?.views ?? 0,

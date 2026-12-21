@@ -28,7 +28,7 @@ export function EventCalendar() {
   const groups = useMemo(() => {
     const result = new Map<string, typeof events>();
     for (const e of events)
-      if (e.start_time && e.status !== "cancelled") {
+      if (e.start_time && e.status !== "cancelled" && e.status !== "rejected") {
         const key = format(chicagoDay(e.start_time), "yyyy-MM-dd");
         result.set(key, [...(result.get(key) ?? []), e]);
       }

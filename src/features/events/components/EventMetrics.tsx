@@ -53,8 +53,8 @@ export function EventMetrics({
           tone: "text-brand bg-brand-soft",
         },
         {
-          label: "In review",
-          value: events.filter((e) => e.status === "pending_review").length,
+          label: "Draft events",
+          value: events.filter((e) => e.status === "draft").length,
           icon: Clock,
           tone: "text-amber-700 bg-amber-500/10 dark:text-amber-400",
         },

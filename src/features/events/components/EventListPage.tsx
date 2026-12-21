@@ -63,6 +63,7 @@ export function EventListPage() {
             <option value="draft">Draft</option>
             <option value="pending_review">In review</option>
             <option value="cancelled">Cancelled</option>
+            <option value="rejected">Rejected</option>
           </Select>
           <Select
             aria-label="Filter category"

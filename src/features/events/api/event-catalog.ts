@@ -4,6 +4,7 @@ import path from "node:path";
 import { TZDate } from "@date-fns/tz";
 import { addDays } from "date-fns";
 import { chicagoDay, EVENT_TIME_ZONE } from "@/lib/dates";
+import { isPromotionPlan } from "../event-promotions";
 import type { EventCatalog, OrganizerEvent } from "../events.types";
 
 type Fixture = Omit<OrganizerEvent, "start_time" | "end_time"> & {
@@ -37,10 +38,17 @@ function validFixture(value: unknown): value is Fixture {
       "arts",
       "nightlife",
     ].includes(String(row.category)) &&
-    ["draft", "pending_review", "published", "cancelled"].includes(
+    ["draft", "pending_review", "published", "cancelled", "rejected"].includes(
       String(row.status),
     ) &&
     ["none", "external", "native"].includes(String(row.ticket_mode)) &&
+    (row.website_url === undefined || typeof row.website_url === "string") &&
+    (row.max_per_order === undefined ||
+      (typeof row.max_per_order === "number" &&
+        Number.isSafeInteger(row.max_per_order) &&
+        row.max_per_order >= 1 &&
+        row.max_per_order <= 100)) &&
+    (row.promotion_plan === undefined || isPromotionPlan(row.promotion_plan)) &&
     [
       "dayOffset",
       "hour",

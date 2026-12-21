@@ -22,7 +22,7 @@ export function DashboardPage() {
       (e) =>
         e.start_time &&
         new Date(e.start_time) >= chicagoDay() &&
-        e.status !== "cancelled",
+        e.status === "published",
     )
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
     .slice(0, 4);
@@ -32,7 +32,7 @@ export function DashboardPage() {
     .slice(0, 3);
   const max = Math.max(1, ...top.map((e) => e.views));
   const draft = events.filter((e) => e.status === "draft").length;
-  const pending = events.filter((e) => e.status === "pending_review").length;
+  const rejected = events.filter((e) => e.status === "rejected").length;
   return (
     <>
       <PageHeading
@@ -125,7 +125,7 @@ export function DashboardPage() {
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-semibold">Listing workflow</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Finish drafts and monitor events awaiting review.
+                Finish drafts, publish directly and monitor moderated listings.
               </p>
             </div>
           </div>
@@ -134,10 +134,8 @@ export function DashboardPage() {
             <span className="font-semibold">{preview ? draft : "—"}</span>
           </div>
           <div className="mt-2 flex items-center justify-between rounded-xl border border-border p-3">
-            <span className="text-sm text-muted-foreground">
-              Awaiting review
-            </span>
-            <span className="font-semibold">{preview ? pending : "—"}</span>
+            <span className="text-sm text-muted-foreground">Rejected</span>
+            <span className="font-semibold">{preview ? rejected : "—"}</span>
           </div>
           <Link
             href="/events"

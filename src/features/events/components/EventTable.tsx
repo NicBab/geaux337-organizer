@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { getPromotionPlan } from "../event-promotions";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronRight, Edit3 } from "lucide-react";
 import type { OrganizerEvent } from "../events.types";
@@ -69,6 +70,13 @@ export function EventTable({
                     <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
                       {categoryLabel(event.category)} · {event.city}
                     </p>
+                    {event.promotion_plan &&
+                      event.promotion_plan !== "standard" && (
+                        <p className="mt-0.5 text-[11.5px] font-medium text-brand">
+                          {getPromotionPlan(event.promotion_plan).name} ·
+                          selected
+                        </p>
+                      )}
                   </div>
                 </Link>
               </td>

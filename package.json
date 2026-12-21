@@ -15,6 +15,7 @@
     "build:clean": "npm run clean && npm run build"
   },
   "dependencies": {
+    "@clerk/nextjs": "7.15.3",
     "@date-fns/tz": "^1.4.1",
     "@radix-ui/react-dropdown-menu": "^2.1.6",
     "clsx": "^2.1.1",
