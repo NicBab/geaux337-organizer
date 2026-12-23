@@ -1,4 +1,4 @@
-import type { PromotionPlanId } from "./events.types";
+import type { PromotionGrant, PromotionPlanId } from "./events.types";
 
 type Plan = {
   id: PromotionPlanId;
@@ -50,4 +50,44 @@ export function getPromotionPlan(id?: PromotionPlanId) {
 
 export function promotionPrice(cents: number) {
   return cents === 0 ? "Free" : `$${(cents / 100).toFixed(2)}`;
+}
+
+export function promotionStatusLabel(
+  requested?: PromotionPlanId,
+  grant?: PromotionGrant | null,
+) {
+  if (grant) {
+    const plan = getPromotionPlan(grant.plan.toLowerCase() as PromotionPlanId);
+    const status = {
+      ACTIVE: "Active · complimentary",
+      EXPIRED: "Expired",
+      REVOKED: "Revoked",
+      INACTIVE: "Inactive",
+    }[grant.status];
+    return `${plan.name} · ${status}`;
+  }
+  return requested && requested !== "standard"
+    ? `${getPromotionPlan(requested).name} · Requested`
+    : "Standard listing";
+}
+
+export function promotionAt<
+  T extends {
+    promotionGrant?: PromotionGrant | null;
+    promotionEligible?: boolean;
+    status: string;
+  },
+>(record: T, now: number): T {
+  const grant = record.promotionGrant;
+  const expired =
+    grant &&
+    (grant.status === "ACTIVE" || grant.status === "INACTIVE") &&
+    Date.parse(grant.endsAt) <= now;
+  return {
+    ...record,
+    ...(record.status !== "published" ? { promotionEligible: false } : {}),
+    ...(grant && expired
+      ? { promotionGrant: { ...grant, status: "EXPIRED" as const } }
+      : {}),
+  };
 }

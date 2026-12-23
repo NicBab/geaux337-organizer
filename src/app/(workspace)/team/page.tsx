@@ -1,6 +1,5 @@
-import { TeamPage } from "@/features/organization/components/TeamPage";
-import { getTeamCatalog } from "@/features/organization/api/team-catalog";
+import { ConnectedTeamPage } from "@/features/organization/components/ConnectedTeamPage";
 export const metadata = { title: "Team" };
-export default async function Page() {
-  return <TeamPage catalog={await getTeamCatalog()} />;
+export default function Page() {
+  return <ConnectedTeamPage />;
 }

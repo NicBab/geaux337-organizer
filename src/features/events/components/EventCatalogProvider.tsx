@@ -1,59 +1,54 @@
 "use client";
-import { createContext, useState, type ReactNode } from "react";
-import type { EventCatalog, OrganizerEvent } from "../events.types";
-type ContextValue = EventCatalog & {
-  save: (event: OrganizerEvent) => boolean;
-  cancel: (id: string) => void;
-  removeDraft: (id: string) => void;
+import { createContext, type ReactNode } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useLiveEventCatalog } from "../hooks/useLiveEventCatalog";
+import { promotionAt } from "../event-promotions";
+import { useEventClock } from "../hooks/useEventClock";
+import type { OrganizerEvent } from "../events.types";
+
+type Catalog = ReturnType<typeof useLiveEventCatalog> & {
+  events: OrganizerEvent[];
 };
-export const EventCatalogContext = createContext<ContextValue | null>(null);
-export function EventCatalogProvider({
-  catalog,
+export const EventCatalogContext = createContext<Catalog | null>(null);
+export function EventCatalogProvider({ children }: { children: ReactNode }) {
+  const { getToken, sessionId, isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded)
+    return (
+      <p className="p-6 text-sm text-muted-foreground">Loading workspace…</p>
+    );
+  if (!isSignedIn || !sessionId)
+    return (
+      <p className="p-6 text-sm text-muted-foreground">Sign in to continue.</p>
+    );
+  return (
+    <SessionCatalog key={sessionId} getToken={getToken}>
+      {children}
+    </SessionCatalog>
+  );
+}
+function SessionCatalog({
+  getToken,
   children,
 }: {
-  catalog: EventCatalog;
+  getToken: () => Promise<string | null>;
   children: ReactNode;
 }) {
-  const [events, setEvents] = useState(catalog.events);
-  function save(event: OrganizerEvent) {
-    if (
-      !catalog.preview ||
-      catalog.unavailable ||
-      !["draft", "published"].includes(event.status) ||
-      (event.status === "published" && event.ticket_mode === "native") ||
-      events.some(
-        (item) =>
-          item.id === event.id &&
-          (item.status === "rejected" || item.status === "cancelled"),
-      )
-    )
-      return false;
-    setEvents((previous) =>
-      previous.some((item) => item.id === event.id)
-        ? previous.map((item) => (item.id === event.id ? event : item))
-        : [event, ...previous],
-    );
-    return true;
-  }
-  function cancel(id: string) {
-    if (!catalog.preview || catalog.unavailable) return;
-    setEvents((previous) =>
-      previous.map((item) =>
-        item.id === id && item.status !== "rejected"
-          ? { ...item, status: "cancelled" }
-          : item,
-      ),
-    );
-  }
-  function removeDraft(id: string) {
-    if (!catalog.preview || catalog.unavailable) return;
-    setEvents((previous) =>
-      previous.filter((item) => item.id !== id || item.status !== "draft"),
-    );
-  }
+  const catalog = useLiveEventCatalog(getToken);
+  const now = useEventClock(0);
+  const events = catalog.records
+    .map((record) => {
+      if (record.status !== "published" && record.status !== "passed")
+        return record;
+      if (record.archiveAt && Date.parse(record.archiveAt) <= now)
+        return { ...record, status: "archived" as const };
+      if (record.end_time && Date.parse(record.end_time) <= now)
+        return { ...record, status: "passed" as const };
+      return record;
+    })
+    .map((record) => promotionAt(record, now));
   return (
     <EventCatalogContext.Provider
-      value={{ ...catalog, events, save, cancel, removeDraft }}
+      value={{ ...catalog, events, records: events }}
     >
       {children}
     </EventCatalogContext.Provider>

@@ -1,36 +1,56 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, Heart, MousePointerClick } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  Heart,
+  MousePointerClick,
+  RefreshCw,
+} from "lucide-react";
 import { PageHeading } from "@/components/layout/PageHeading";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { EventMetrics } from "./EventMetrics";
 export function EventAnalytics() {
-  const { events, preview } = useEventCatalog();
+  const { events, unavailable, refresh, loading, busy, error } =
+    useEventCatalog();
   const [metric, setMetric] = useState<"views" | "saves" | "ticket_clicks">(
     "views",
   );
   const filtered = [...events]
-    .filter((e) => e[metric] > 0)
-    .sort((a, b) => b[metric] - a[metric]);
-  const max = Math.max(1, ...filtered.map((e) => e[metric]));
+    .filter((e) => (e[metric] ?? 0) > 0)
+    .sort((a, b) => (b[metric] ?? 0) - (a[metric] ?? 0));
+  const max = Math.max(1, ...filtered.map((e) => e[metric] ?? 0));
   return (
     <>
       <PageHeading
         title="Analytics"
         description="Understand event discovery engagement and ticket-site interest."
+        actions={
+          <Button
+            variant="outline"
+            onClick={refresh}
+            disabled={loading || busy}
+          >
+            <RefreshCw className="size-4" /> Refresh
+          </Button>
+        }
       />
-      <EventMetrics events={events} preview={preview} analytics />
+      {unavailable && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          {loading ? "Loading analytics…" : (error ?? "Analytics unavailable.")}
+        </p>
+      )}
+      <EventMetrics events={events} unavailable={unavailable} analytics />
       <Card className="mt-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Engagement by event</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              {preview
-                ? "Illustrative lifetime metrics from the sample catalog."
-                : "Metrics will be available when the backend is connected."}
+              All-time engagement, including past events.
             </p>
           </div>
           <Select
@@ -63,13 +83,13 @@ export function EventAnalytics() {
                     <ArrowRight className="size-3.5 text-muted-foreground" />
                   </Link>
                   <span className="text-sm font-semibold tabular">
-                    {event[metric].toLocaleString("en-US")}
+                    {event[metric]?.toLocaleString("en-US") ?? "—"}
                   </span>
                 </div>
                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full bg-brand"
-                    style={{ width: `${(event[metric] / max) * 100}%` }}
+                    style={{ width: `${((event[metric] ?? 0) / max) * 100}%` }}
                   />
                 </div>
               </div>
@@ -91,7 +111,7 @@ export function EventAnalytics() {
           {
             icon: Heart,
             title: "Event saves",
-            desc: "Users who save an event for later.",
+            desc: "Successful save actions, including repeat saves after removal.",
           },
           {
             icon: MousePointerClick,

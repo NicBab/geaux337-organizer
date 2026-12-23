@@ -4,18 +4,25 @@ import { X, UserPlus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import type { InviteInput } from "../organization.types";
 
 export function InviteMemberModal({
   onClose,
   onInvite,
+  initialPhone = "",
+  initialName = "",
 }: {
   onClose: () => void;
-  onInvite: (phone: string, name: string) => string | undefined;
+  onInvite: (input: InviteInput) => Promise<void>;
+  initialPhone?: string;
+  initialName?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
+  const [name, setName] = useState(initialName);
   const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
@@ -23,7 +30,9 @@ export function InviteMemberModal({
       if (element?.open) element.close();
     };
   }, []);
-  function submit() {
+  async function submit() {
+    if (busy) return;
+    setError("");
     const trimmed = phone.trim();
     const digits = trimmed.replace(/[\s().-]/g, "");
     const normalized = /^\d{10}$/.test(digits) ? "+1" + digits : digits;
@@ -33,9 +42,27 @@ export function InviteMemberModal({
       );
       return;
     }
-    const result = onInvite(normalized, name.trim() || "Invited staff");
-    if (result) setError(result);
-    else onClose();
+    if (!consent) {
+      setError(
+        "Confirm that the recipient has agreed to receive the invitation text.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      await onInvite({
+        phone: normalized,
+        name: name.trim(),
+        smsConsent: true,
+      });
+      onClose();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Unable to send invitation.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <dialog
@@ -43,7 +70,7 @@ export function InviteMemberModal({
       aria-labelledby="invite-title"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!busy) onClose();
       }}
       className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/55"
     >
@@ -51,7 +78,7 @@ export function InviteMemberModal({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          submit();
+          void submit();
         }}
       >
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
@@ -69,6 +96,7 @@ export function InviteMemberModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={busy}
             aria-label="Close invitation"
             className="grid size-9 place-items-center rounded-lg hover:bg-muted"
           >
@@ -80,6 +108,7 @@ export function InviteMemberModal({
             <Label htmlFor="staff-name">Name (optional)</Label>
             <Input
               id="staff-name"
+              disabled={busy}
               value={name}
               maxLength={120}
               onChange={(event) => setName(event.target.value)}
@@ -92,6 +121,7 @@ export function InviteMemberModal({
             <Input
               id="staff-phone"
               type="tel"
+              disabled={busy}
               value={phone}
               onChange={(event) => {
                 setPhone(event.target.value);
@@ -117,17 +147,32 @@ export function InviteMemberModal({
               management.
             </p>
           </div>
+          <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={busy}
+              onChange={(event) => {
+                setConsent(event.target.checked);
+                setError("");
+              }}
+              className="mt-0.5 size-4 shrink-0 accent-primary"
+            />
+            The recipient has agreed to receive a Geaux337 staff invitation by
+            SMS.
+          </label>
           <p className="text-xs text-muted-foreground">
-            Development preview only. No SMS will be sent and no access will be
-            granted.
+            Invitations expire after 7 days. Staff must sign in with their
+            verified phone and accept.
           </p>
         </div>
         <footer className="flex flex-wrap justify-end gap-2 border-t border-border p-4">
-          <Button onClick={onClose} variant="outline">
+          <Button disabled={busy} onClick={onClose} variant="outline">
             Cancel
           </Button>
-          <Button type="submit">
-            <UserPlus className="size-4" /> Add preview invitation
+          <Button type="submit" disabled={busy || !consent}>
+            <UserPlus className="size-4" />{" "}
+            {busy ? "Sending…" : "Send invitation"}
           </Button>
         </footer>
       </form>

@@ -6,17 +6,19 @@ import {
   CheckCircle2,
   Clock,
   Plus,
+  RefreshCw,
   Ticket,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { PageHeading } from "@/components/layout/PageHeading";
-import { buttonClass } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { EventMetrics } from "./EventMetrics";
 import { EventTable } from "./EventTable";
 import { chicagoDay } from "@/lib/dates";
 export function DashboardPage() {
-  const { events, preview } = useEventCatalog();
+  const { events, unavailable, loading, error, refresh, busy } =
+    useEventCatalog();
   const upcoming = events
     .filter(
       (e) =>
@@ -27,10 +29,10 @@ export function DashboardPage() {
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
     .slice(0, 4);
   const top = [...events]
-    .filter((e) => e.views > 0)
-    .sort((a, b) => b.views - a.views)
+    .filter((e) => (e.views ?? 0) > 0)
+    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
     .slice(0, 3);
-  const max = Math.max(1, ...top.map((e) => e.views));
+  const max = Math.max(1, ...top.map((e) => e.views ?? 0));
   const draft = events.filter((e) => e.status === "draft").length;
   const rejected = events.filter((e) => e.status === "rejected").length;
   return (
@@ -38,8 +40,22 @@ export function DashboardPage() {
       <PageHeading
         title="Dashboard"
         description="Keep track of your listings, upcoming events and audience engagement."
+        actions={
+          <Button
+            variant="outline"
+            onClick={refresh}
+            disabled={loading || busy}
+          >
+            <RefreshCw className="size-4" /> Refresh
+          </Button>
+        }
       />
-      <EventMetrics events={events} preview={preview} />
+      {unavailable && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          {loading ? "Loading events…" : error}
+        </p>
+      )}
+      <EventMetrics events={events} unavailable={unavailable} />
       <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 p-5">
@@ -72,9 +88,7 @@ export function DashboardPage() {
             <div>
               <h2 className="text-base font-semibold">Top performing events</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                {preview
-                  ? "Sample event views"
-                  : "Audience metrics not connected"}
+                All-time event detail views
               </p>
             </div>
             <Link
@@ -97,13 +111,13 @@ export function DashboardPage() {
                       {e.title}
                     </Link>
                     <span className="font-semibold tabular">
-                      {e.views.toLocaleString("en-US")}
+                      {e.views?.toLocaleString("en-US") ?? "—"}
                     </span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-brand"
-                      style={{ width: `${(e.views / max) * 100}%` }}
+                      style={{ width: `${((e.views ?? 0) / max) * 100}%` }}
                     />
                   </div>
                 </div>
@@ -131,11 +145,13 @@ export function DashboardPage() {
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-border p-3">
             <span className="text-sm text-muted-foreground">Drafts</span>
-            <span className="font-semibold">{preview ? draft : "—"}</span>
+            <span className="font-semibold">{unavailable ? "—" : draft}</span>
           </div>
           <div className="mt-2 flex items-center justify-between rounded-xl border border-border p-3">
             <span className="text-sm text-muted-foreground">Rejected</span>
-            <span className="font-semibold">{preview ? rejected : "—"}</span>
+            <span className="font-semibold">
+              {unavailable ? "—" : rejected}
+            </span>
           </div>
           <Link
             href="/events"

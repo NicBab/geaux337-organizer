@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { EVENT_TIME_ZONE } from "@/lib/dates";
 import type {
   EventFormValues,
-  EventStatus,
+  EventWrite,
   OrganizerEvent,
 } from "../events.types";
 
@@ -39,6 +39,10 @@ function utcDate(value: string) {
 }
 function initial(event?: OrganizerEvent): EventFormValues {
   return {
+    location:
+      event && event.latitude !== null && event.longitude !== null
+        ? { latitude: event.latitude, longitude: event.longitude }
+        : null,
     title: event?.title ?? "",
     description: event?.description ?? "",
     category: event?.category ?? "music",
@@ -80,10 +84,30 @@ export function useEventForm(event?: OrganizerEvent) {
     key: K,
     value: EventFormValues[K],
   ) {
-    setValues((previous) => ({ ...previous, [key]: value }));
+    setValues((previous) => ({
+      ...previous,
+      [key]: value,
+      ...((key === "address" || key === "city") && previous[key] !== value
+        ? { location: null }
+        : {}),
+    }));
     setErrors((previous) => ({ ...previous, [key]: undefined }));
   }
-  function build(status: EventStatus): OrganizerEvent | null {
+  function selectLocation(
+    suggestion: EventFormValues["location"] & { address: string; city: string },
+  ) {
+    setValues((previous) => ({
+      ...previous,
+      address: suggestion.address,
+      city: suggestion.city,
+      location: {
+        latitude: suggestion.latitude,
+        longitude: suggestion.longitude,
+      },
+    }));
+    setErrors((previous) => ({ ...previous, address: undefined }));
+  }
+  function build(status: "draft" | "published"): EventWrite | null {
     const next: typeof errors = {};
     const title = values.title.trim();
     if (!title) next.title = "Enter an event name.";
@@ -136,42 +160,40 @@ export function useEventForm(event?: OrganizerEvent) {
       (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000)
     )
       next.capacity = "Enter a whole-number capacity from 1 to 100,000.";
-    if (
-      values.image_url &&
-      !values.image_url.startsWith("data:image/") &&
-      !secureUrl(values.image_url)
-    )
-      next.image_url = "Use a valid HTTPS image URL or local image.";
+    if (values.image_url.trim() && !secureUrl(values.image_url.trim()))
+      next.image_url = "Use a valid HTTPS image URL.";
+    if (native && values.capacity.trim() && maxPerOrder > capacity)
+      next.max_per_order = "Maximum tickets per order cannot exceed capacity.";
     setErrors(next);
     if (Object.keys(next).length) return null;
     return {
-      id: event?.id ?? `preview-${crypto.randomUUID()}`,
       title,
       description: values.description.trim(),
-      category: values.category,
-      status,
-      start_time: start,
-      end_time: end,
-      venue_name: values.venue_name.trim(),
+      category: values.category.toUpperCase() as Uppercase<
+        EventFormValues["category"]
+      >,
+      startsAt: start || null,
+      endsAt: end || null,
+      venueName: values.venue_name.trim(),
       address: values.address.trim(),
       city: values.city,
-      age_info: values.age_info,
-      image_url: values.image_url || undefined,
-      ticket_mode: values.ticket_mode,
-      promotion_plan:
-        values.promotion_plan === "standard"
-          ? undefined
-          : values.promotion_plan,
-      website_url: values.website_url.trim() || undefined,
-      ticket_url: external ? values.ticket_url.trim() : undefined,
-      price: external || native ? price : 0,
-      max_per_order: native ? maxPerOrder : undefined,
-      capacity: native && capacity > 0 ? capacity : undefined,
-      remaining: native && capacity > 0 ? capacity : undefined,
-      views: event?.views ?? 0,
-      saves: event?.saves ?? 0,
-      ticket_clicks: event?.ticket_clicks ?? 0,
+      ageInfo: values.age_info,
+      imageUrl: values.image_url.trim() || null,
+      websiteUrl: values.website_url.trim() || null,
+      latitude: values.location?.latitude ?? null,
+      longitude: values.location?.longitude ?? null,
+      ticketMode: values.ticket_mode.toUpperCase() as Uppercase<
+        EventFormValues["ticket_mode"]
+      >,
+      ticketUrl: external ? values.ticket_url.trim() || null : null,
+      priceCents: external || native ? Math.round(price * 100) : 0,
+      maxPerOrder: native ? maxPerOrder : null,
+      capacity: native && values.capacity.trim() ? capacity : null,
+      requestedPromotionPlan: values.promotion_plan.toUpperCase() as Uppercase<
+        EventFormValues["promotion_plan"]
+      >,
+      intent: status === "published" ? "PUBLISH" : "DRAFT",
     };
   }
-  return { values, errors, set, build };
+  return { values, errors, set, build, selectLocation };
 }

@@ -1,95 +1,153 @@
-import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { TZDate } from "@date-fns/tz";
-import { addDays } from "date-fns";
-import { chicagoDay, EVENT_TIME_ZONE } from "@/lib/dates";
-import { isPromotionPlan } from "../event-promotions";
-import type { EventCatalog, OrganizerEvent } from "../events.types";
+import { apiUrl } from "@/config/auth";
+import type {
+  OrganizerEvent,
+  EventCategory,
+  LocationSuggestion,
+  EventStatus,
+  TicketMode,
+  PromotionPlanId,
+  ManagementEvent,
+  ManagementEventPage,
+  EventWrite,
+} from "../events.types";
+import { listMemberships } from "@/features/organization/api/organizations";
 
-type Fixture = Omit<OrganizerEvent, "start_time" | "end_time"> & {
-  dayOffset: number;
-  hour: number;
-  duration: number;
-  image_file: string;
-};
-function validFixture(value: unknown): value is Fixture {
-  if (typeof value !== "object" || value === null) return false;
-  const row = value as Record<string, unknown>;
-  return (
-    [
-      "id",
-      "title",
-      "description",
-      "venue_name",
-      "city",
-      "address",
-      "age_info",
-      "image_file",
-    ].every((key) => typeof row[key] === "string") &&
-    typeof row.image_file === "string" &&
-    /^preview-[a-z-]+\.jpg$/.test(row.image_file) &&
-    [
-      "music",
-      "food",
-      "festivals",
-      "family",
-      "sports",
-      "arts",
-      "nightlife",
-    ].includes(String(row.category)) &&
-    ["draft", "pending_review", "published", "cancelled", "rejected"].includes(
-      String(row.status),
-    ) &&
-    ["none", "external", "native"].includes(String(row.ticket_mode)) &&
-    (row.website_url === undefined || typeof row.website_url === "string") &&
-    (row.max_per_order === undefined ||
-      (typeof row.max_per_order === "number" &&
-        Number.isSafeInteger(row.max_per_order) &&
-        row.max_per_order >= 1 &&
-        row.max_per_order <= 100)) &&
-    (row.promotion_plan === undefined || isPromotionPlan(row.promotion_plan)) &&
-    [
-      "dayOffset",
-      "hour",
-      "duration",
-      "price",
-      "views",
-      "saves",
-      "ticket_clicks",
-    ].every((key) => typeof row[key] === "number" && Number.isFinite(row[key]))
-  );
-}
-export async function getEventCatalog(): Promise<EventCatalog> {
-  if (process.env.NODE_ENV !== "development")
-    return { events: [], preview: false, unavailable: true };
-  try {
-    const folder = path.join(process.cwd(), "dev", "fixtures");
-    const rows: unknown = JSON.parse(
-      await readFile(path.join(folder, "events.json"), "utf8"),
+async function request<T>(
+  token: string | null,
+  path: string,
+  method = "GET",
+  body?: object,
+): Promise<T> {
+  if (!token) throw new Error("Sign in to continue.");
+  const response = await fetch(apiUrl + "/api/v1/events/" + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) {
+    const result: { error?: string } = await response.json().catch(() => ({}));
+    throw new Error(
+      result.error ?? "Event service is temporarily unavailable.",
     );
-    if (!Array.isArray(rows) || !rows.every(validFixture))
-      throw new Error("Invalid development fixtures");
-    const events = await Promise.all(
-      rows.map(async ({ dayOffset, hour, duration, image_file, ...event }) => {
-        const start = new TZDate(
-          addDays(chicagoDay(), dayOffset).getTime(),
-          EVENT_TIME_ZONE,
-        );
-        start.setHours(hour, 0, 0, 0);
-        const image = await readFile(path.join(folder, "images", image_file));
-        return {
-          ...event,
-          start_time: start.toISOString(),
-          end_time: new Date(
-            start.getTime() + duration * 3600000,
-          ).toISOString(),
-          image_url: `data:image/jpeg;base64,${image.toString("base64")}`,
-        };
-      }),
-    );
-    return { events, preview: true, unavailable: false };
-  } catch {
-    return { events: [], preview: true, unavailable: true };
   }
+  return response.json() as Promise<T>;
+}
+const organizationPath = (id: string) =>
+  "organizations/" + encodeURIComponent(id);
+function fromRecord(row: ManagementEvent): OrganizerEvent {
+  if (!row.organizationId)
+    throw new Error("Invalid organization event response.");
+  return {
+    id: row.id,
+    version: row.version,
+    organizationId: row.organizationId,
+
+    organizerName: row.hostName,
+    title: row.title,
+    description: row.description,
+    category: row.category.toLowerCase() as EventCategory,
+    status: row.status.toLowerCase() as EventStatus,
+    start_time: row.startsAt ?? "",
+    end_time: row.endsAt ?? "",
+    archiveAt: row.archiveAt,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    venue_name: row.venueName,
+    address: row.address,
+    city: row.city,
+    age_info: row.ageInfo,
+    image_url: row.imageUrl ?? undefined,
+    website_url: row.websiteUrl ?? undefined,
+    ticket_mode: row.ticketMode.toLowerCase() as TicketMode,
+    promotion_plan: row.requestedPromotionPlan.toLowerCase() as PromotionPlanId,
+    promotionGrant: row.promotionGrant ?? null,
+    promotionEligible: row.promotionEligible === true,
+    ticket_url: row.ticketUrl ?? undefined,
+    price: row.priceCents / 100,
+    capacity: row.capacity ?? undefined,
+    max_per_order: row.maxPerOrder ?? undefined,
+    lastReason: row.lastReason ?? undefined,
+    views: row.metrics?.views ?? null,
+    saves: row.metrics?.saves ?? null,
+    ticket_clicks: row.metrics?.ticketClicks ?? null,
+  };
+}
+async function listAll(token: string | null, path: string) {
+  const rows = new Map<string, OrganizerEvent>();
+  const pageSize = 100;
+  for (let page = 1; ; page++) {
+    const result = await request<ManagementEventPage>(
+      token,
+      path + "?page=" + page + "&pageSize=" + pageSize,
+    );
+    for (const item of result.events) rows.set(item.id, fromRecord(item));
+    if (page * pageSize >= result.total || result.events.length < pageSize)
+      return [...rows.values()];
+  }
+}
+
+export async function listEvents(token: string | null) {
+  const { organizations } = await listMemberships(token);
+  const owners = organizations.filter(
+    (org) => org.role === "OWNER" && org.permissions.includes("events:manage"),
+  );
+  if (!owners.length) throw new Error("No active organizer membership.");
+  const events = (
+    await Promise.all(
+      owners.map((org) => listAll(token, organizationPath(org.id))),
+    )
+  ).flat();
+  return { events, owners };
+}
+export async function saveEvent(
+  token: string | null,
+  organizationId: string,
+  input: EventWrite,
+  existing?: OrganizerEvent,
+) {
+  if (existing && existing.organizationId !== organizationId)
+    throw new Error("Event organization changed.");
+  const path = organizationPath(organizationId);
+  const result = await request<{ event: ManagementEvent }>(
+    token,
+    existing ? path + "/" + encodeURIComponent(existing.id) : path,
+    existing ? "PATCH" : "POST",
+    existing ? { ...input, version: existing.version } : input,
+  );
+  if (result.event.organizationId !== organizationId)
+    throw new Error("Unexpected event organization.");
+  return fromRecord(result.event);
+}
+export async function cancelEvent(token: string | null, event: OrganizerEvent) {
+  const result = await request<{ event: ManagementEvent }>(
+    token,
+    organizationPath(event.organizationId) +
+      "/" +
+      encodeURIComponent(event.id) +
+      "/cancel",
+    "POST",
+    { version: event.version },
+  );
+  if (result.event.organizationId !== event.organizationId)
+    throw new Error("Unexpected event organization.");
+  return fromRecord(result.event);
+}
+
+export async function searchEventLocations(
+  token: string | null,
+  organizationId: string,
+  address: string,
+  city: string,
+) {
+  return request<{ locations: LocationSuggestion[] }>(
+    token,
+    organizationPath(organizationId) + "/location-search",
+    "POST",
+    { address, city },
+  );
 }

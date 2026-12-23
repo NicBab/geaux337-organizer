@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ScanLine,
 } from "lucide-react";
+import { clientUrl } from "@/config/auth";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -52,15 +53,24 @@ export function StaffCheckInPage({ catalog }: { catalog: StaffCatalog }) {
           </h1>
         </div>
         <Link
-          href="/team"
+          href={catalog.preview ? "/team" : clientUrl + "/profile"}
           className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
         >
-          <ArrowLeft className="size-4" /> Team
+          <ArrowLeft className="size-4" />{" "}
+          {catalog.preview ? "Team" : "Profile"}
         </Link>
       </header>
-      <p className="mb-5 rounded-xl border border-brand/20 bg-brand-soft p-3 text-xs text-brand">
-        Owner-only development preview · fictional organizations and tickets.
-      </p>
+      {catalog.preview ? (
+        <p className="mb-5 rounded-xl border border-brand/20 bg-brand-soft p-3 text-xs text-brand">
+          Owner-only development preview · fictional organizations and tickets.
+        </p>
+      ) : (
+        <p className="mb-5 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
+          Your organization memberships are live. Event lists and ticket
+          scanning will be connected in the upcoming Events and Ticketing
+          modules.
+        </p>
+      )}
       {catalog.unavailable ? (
         <Card className="p-5 text-sm text-muted-foreground">
           Staff memberships and ticket scanning are not connected.
@@ -88,8 +98,9 @@ export function StaffCheckInPage({ catalog }: { catalog: StaffCatalog }) {
                         {org.name}
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        Event staff · {org.events.length}{" "}
-                        {org.events.length === 1 ? "event" : "events"}
+                        {catalog.preview
+                          ? `Event staff · ${org.events.length} ${org.events.length === 1 ? "event" : "events"}`
+                          : "Ticket check-in access"}
                       </span>
                     </span>
                     <ChevronRight className="size-4 text-muted-foreground" />
@@ -123,7 +134,17 @@ export function StaffCheckInPage({ catalog }: { catalog: StaffCatalog }) {
                   </p>
                 )}
               </Card>
-              {!event ? (
+              {!catalog.preview ? (
+                <Card className="p-5 text-sm text-muted-foreground">
+                  <p className="font-semibold text-foreground">
+                    Check-in not available yet
+                  </p>
+                  <p className="mt-2">
+                    Events and ticket scanning are not connected. Your selected
+                    organization is {organization.name}.
+                  </p>
+                </Card>
+              ) : !event ? (
                 <section>
                   <h2 className="mb-3 text-lg font-semibold">Select event</h2>
                   <div className="space-y-3">
@@ -208,9 +229,9 @@ export function StaffCheckInPage({ catalog }: { catalog: StaffCatalog }) {
           )}
           <div className="mt-6 flex items-start gap-2 text-xs text-muted-foreground">
             <ScanLine className="size-4 shrink-0" />
-            Staff can only view events and validate sample tickets in their
-            selected organization. No sales amounts or owner controls are
-            available.
+            {catalog.preview
+              ? "Staff can only view events and validate sample tickets in their selected organization. No sales amounts or owner controls are available."
+              : "Staff access is restricted to the selected organization. No sales amounts or owner controls are available."}
           </div>
         </>
       )}

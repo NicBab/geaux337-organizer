@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  CheckCircle2,
   Clock,
   ExternalLink,
   MapPin,
@@ -15,6 +14,8 @@ import {
 import { useState } from "react";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
+import { Label } from "@/components/ui/Label";
 import { Card } from "@/components/ui/Card";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useEventCatalog } from "../hooks/useEventCatalog";
@@ -23,87 +24,104 @@ import { EventDetailsFields } from "./EventDetailsFields";
 import { EventScheduleFields } from "./EventScheduleFields";
 import { EventImageField } from "./EventImageField";
 import { TicketModeFields } from "./TicketModeFields";
+import { promotionStatusLabel } from "../event-promotions";
+import { formatShortDay, formatTime } from "@/lib/dates";
 import { PromotionFields } from "./PromotionFields";
+import { EventMetrics } from "./EventMetrics";
 import { EventStatusBadge } from "./EventStatusBadge";
 import type { OrganizerEvent } from "../events.types";
 export function EventEditor({ eventId }: { eventId?: string }) {
-  const { events, preview, unavailable } = useEventCatalog();
+  const { events, loading, error, unavailable, refresh } = useEventCatalog();
+  if (loading)
+    return <p className="text-sm text-muted-foreground">Loading event…</p>;
+  if (unavailable)
+    return (
+      <div className="space-y-3">
+        <p role="alert" className="text-sm text-destructive">
+          {error ?? "Event service unavailable."}
+        </p>
+        <Button onClick={refresh}>Retry</Button>
+      </div>
+    );
   const event = events.find((e) => e.id === eventId);
   if (eventId && !event)
     return (
       <div className="rounded-2xl border border-border bg-card p-10 text-center">
         <h1 className="text-xl font-semibold">Event not available</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          It may belong to a previous preview session, or the backend is not
-          connected.
+          This listing does not exist or is not accessible to your organization.
         </p>
         <Link href="/events" className={`${buttonClass("outline")} mt-5`}>
           Back to events
         </Link>
       </div>
     );
-  return (
-    <EditorForm
-      key={eventId ?? "create"}
-      event={event}
-      preview={preview && !unavailable}
-    />
-  );
+  return <EditorForm key={eventId ?? "create"} event={event} />;
 }
-function EditorForm({
-  event,
-  preview,
-}: {
-  event?: OrganizerEvent;
-  preview: boolean;
-}) {
+function EditorForm({ event }: { event?: OrganizerEvent }) {
   const router = useRouter();
-  const { save, cancel, removeDraft } = useEventCatalog();
-  const form = useEventForm(event);
-  const { values, errors, set, build } = form;
+  const { save, cancel, owners, busy, unavailable } = useEventCatalog();
+  const [original, setOriginal] = useState(event);
+  const [organizationId, setOrganizationId] = useState(
+    event?.organizationId ?? (owners.length === 1 ? owners[0].id : ""),
+  );
+  const form = useEventForm(original);
+  const { values, errors, set, build, selectLocation } = form;
   const [notice, setNotice] = useState("");
   const blocked = values.ticket_mode === "native";
   const promoted = values.promotion_plan !== "standard";
-  const complete =
-    event?.status === "cancelled" || event?.status === "rejected";
-  function apply(status: "draft" | "published") {
+  const complete = !!event && !["draft", "published"].includes(event.status);
+  const canCancel =
+    !!event && ["draft", "published", "pending_review"].includes(event.status);
+  const editable = !unavailable && !busy && !complete;
+  async function apply(status: "draft" | "published") {
     setNotice("");
-    if (!preview || complete) return;
+    if (!editable || (original?.status === "published" && status === "draft"))
+      return;
+    if (!organizationId) {
+      setNotice("Select an organization before saving.");
+      return;
+    }
     if (status === "published" && blocked) {
       setNotice(
         "Native ticketing is reserved for a later release; save this event as a draft.",
       );
       return;
     }
-    const result = build(status);
-    if (!result) {
+    const input = build(status);
+    if (!input) {
       setNotice("Please review the marked fields before continuing.");
       return;
     }
-    if (!save(result)) {
-      setNotice("This event cannot be changed in the current preview.");
-      return;
+    try {
+      const result = await save(organizationId, input, original);
+      setOriginal(result);
+      setNotice(status === "draft" ? "Draft saved." : "Event published.");
+      if (!event) router.push(`/events/${result.id}`);
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Unable to save event.",
+      );
     }
-    setNotice(
-      status === "draft"
-        ? "Draft updated in this UI preview only."
-        : "Published in this local preview with no review required. Nothing was published to the live Geaux337 feed.",
-    );
-    if (!event) router.push(`/events/${result.id}`);
   }
-  function remove() {
-    if (!event || !preview || complete) return;
+  async function remove() {
+    if (!original || !canCancel || busy || unavailable) return;
     if (
       !window.confirm(
-        event.status === "draft"
-          ? "Remove this preview draft?"
-          : "Cancel this preview event?",
+        original.status === "draft"
+          ? "Cancel this draft? The record will be retained."
+          : "Cancel this event? It will be removed from discovery.",
       )
     )
       return;
-    if (event.status === "draft") removeDraft(event.id);
-    else cancel(event.id);
-    router.push("/events");
+    try {
+      await cancel(original);
+      router.push("/events");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Unable to cancel event.",
+      );
+    }
   }
   return (
     <>
@@ -115,7 +133,9 @@ function EditorForm({
         Back to events
       </Link>
       <PageHeading
-        title={event ? "Edit event" : "Create event"}
+        title={
+          event ? (complete ? "Event details" : "Edit event") : "Create event"
+        }
         description={
           event
             ? "Update event details and ticketing information."
@@ -123,18 +143,77 @@ function EditorForm({
         }
         actions={event && <EventStatusBadge status={event.status} />}
       />
+      {event && (
+        <div className="mb-5">
+          <EventMetrics
+            events={[event]}
+            unavailable={unavailable}
+            analytics
+            singleEvent
+          />
+        </div>
+      )}
       <form
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          apply("published");
+          void apply("published");
         }}
         className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]"
       >
-        <fieldset disabled={complete} className="min-w-0 space-y-5">
+        <fieldset disabled={!editable} className="min-w-0 space-y-5">
+          {owners.length > 1 || event ? (
+            <Card className="p-5">
+              <Label htmlFor="event-organization">Organization</Label>
+              <Select
+                id="event-organization"
+                value={organizationId}
+                onChange={(e) => setOrganizationId(e.target.value)}
+                disabled={!!event || busy}
+                className="mt-2 w-full"
+              >
+                <option value="">Select organization</option>
+                {owners.map((org) => (
+                  <option value={org.id} key={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </Select>
+            </Card>
+          ) : null}
           <EventDetailsFields values={values} errors={errors} onChange={set} />
-          <EventScheduleFields values={values} errors={errors} onChange={set} />
+          <EventScheduleFields
+            values={values}
+            errors={errors}
+            onChange={set}
+            editable={editable}
+            onSelectLocation={selectLocation}
+            organizationId={organizationId}
+          />
           <TicketModeFields values={values} errors={errors} onChange={set} />
+          {event && (
+            <Card className="p-4">
+              <h2 className="text-sm font-semibold">Current promotion</h2>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {promotionStatusLabel(
+                  event.promotion_plan,
+                  event.promotionGrant,
+                )}
+              </p>
+              {event.promotionGrant && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {formatShortDay(event.promotionGrant.startsAt)} ·{" "}
+                  {formatTime(event.promotionGrant.startsAt)} to{" "}
+                  {formatShortDay(event.promotionGrant.endsAt)} ·{" "}
+                  {formatTime(event.promotionGrant.endsAt)} Central
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                Only authorized complimentary placements are active today; paid
+                checkout is not connected.
+              </p>
+            </Card>
+          )}
           <PromotionFields
             value={values.promotion_plan}
             onChange={(plan) => set("promotion_plan", plan)}
@@ -146,7 +225,7 @@ function EditorForm({
             value={values.image_url}
             error={errors.image_url}
             onChange={(value) => set("image_url", value)}
-            preview={preview && !complete}
+            disabled={!editable}
           />
           <Card className="overflow-hidden">
             <div className="border-b border-border px-5 py-4">
@@ -224,15 +303,19 @@ function EditorForm({
             <div className="mt-5 grid gap-2">
               <Button
                 variant="outline"
-                disabled={!preview || complete}
-                onClick={() => apply("draft")}
+                disabled={
+                  !editable ||
+                  original?.status === "published" ||
+                  !organizationId
+                }
+                onClick={() => void apply("draft")}
               >
                 <Save className="size-4" />
-                {event?.status === "published" ? "Save as draft" : "Save draft"}
+                Save draft
               </Button>
               <Button
                 type="submit"
-                disabled={!preview || blocked || complete}
+                disabled={!editable || blocked || !organizationId}
                 title={
                   blocked
                     ? "Native ticketing is not available for launch"
@@ -240,17 +323,21 @@ function EditorForm({
                 }
               >
                 <Send className="size-4" />
-                Publish event
+                {busy
+                  ? "Saving…"
+                  : original?.status === "published"
+                    ? "Save changes"
+                    : "Publish event"}
               </Button>
-              {event && !complete && (
+              {canCancel && event && (
                 <Button
                   variant="ghost"
-                  disabled={!preview}
+                  disabled={busy || unavailable}
                   className="text-destructive hover:text-destructive"
-                  onClick={remove}
+                  onClick={() => void remove()}
                 >
                   <Trash2 className="size-4" />
-                  {event.status === "draft" ? "Remove draft" : "Cancel event"}
+                  {event.status === "draft" ? "Cancel draft" : "Cancel event"}
                 </Button>
               )}
             </div>
@@ -259,7 +346,6 @@ function EditorForm({
                 role="status"
                 className="mt-3 flex gap-2 rounded-xl bg-muted p-3 text-xs leading-relaxed text-foreground"
               >
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                 {notice}
               </div>
             )}
@@ -269,10 +355,14 @@ function EditorForm({
                 Geaux337 for assistance.
               </p>
             )}
-            {!preview && (
+            {event?.lastReason && (
               <p className="mt-3 text-xs text-muted-foreground">
-                Server and Clerk integration are required before changes can be
-                made.
+                Last moderation reason: {event.lastReason}
+              </p>
+            )}
+            {complete && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                This listing is read-only in its current status.
               </p>
             )}
           </Card>

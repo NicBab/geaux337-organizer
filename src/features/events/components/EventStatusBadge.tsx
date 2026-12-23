@@ -24,6 +24,21 @@ const statusConfig: Record<
     className: "bg-destructive/10 text-destructive",
     dot: "bg-destructive",
   },
+  passed: {
+    label: "Passed",
+    className: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    dot: "bg-amber-500",
+  },
+  archived: {
+    label: "Archived",
+    className: "bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
+  },
+  unpublished: {
+    label: "Unpublished",
+    className: "bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
+  },
   cancelled: {
     label: "Cancelled",
     className: "bg-destructive/10 text-destructive",

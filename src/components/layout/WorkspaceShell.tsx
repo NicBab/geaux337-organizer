@@ -49,13 +49,12 @@ export function WorkspaceShell({
         <Topbar onMenu={() => setOpen(true)} />
         {preview ? (
           <div className="border-b border-border bg-brand-soft px-5 py-2 text-center text-xs font-medium text-brand">
-            UI preview · Sample events and metrics · Changes stay in this
-            browser session
+            Event and metrics preview · Team membership and invitations are live
           </div>
         ) : (
           <div className="border-b border-border bg-muted px-5 py-2 text-center text-xs text-muted-foreground">
-            Organizer backend not connected. Event editing and publishing are
-            unavailable.
+            Event management, team membership and engagement analytics are live.
+            Native ticketing remains in development.
           </div>
         )}
         <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-7 sm:py-8">

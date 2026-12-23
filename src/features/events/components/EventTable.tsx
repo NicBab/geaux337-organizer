@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { getPromotionPlan } from "../event-promotions";
+import { promotionStatusLabel } from "../event-promotions";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronRight, Edit3 } from "lucide-react";
 import type { OrganizerEvent } from "../events.types";
@@ -70,13 +70,16 @@ export function EventTable({
                     <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
                       {categoryLabel(event.category)} · {event.city}
                     </p>
-                    {event.promotion_plan &&
-                      event.promotion_plan !== "standard" && (
-                        <p className="mt-0.5 text-[11.5px] font-medium text-brand">
-                          {getPromotionPlan(event.promotion_plan).name} ·
-                          selected
-                        </p>
-                      )}
+                    {(event.promotionGrant ||
+                      (event.promotion_plan &&
+                        event.promotion_plan !== "standard")) && (
+                      <p className="mt-0.5 text-[11.5px] font-medium text-brand">
+                        {promotionStatusLabel(
+                          event.promotion_plan,
+                          event.promotionGrant,
+                        )}
+                      </p>
+                    )}
                   </div>
                 </Link>
               </td>
@@ -109,7 +112,7 @@ export function EventTable({
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-right tabular">
-                    {event.views.toLocaleString("en-US")}
+                    {event.views?.toLocaleString("en-US") ?? "—"}
                   </td>
                 </>
               )}
@@ -117,7 +120,7 @@ export function EventTable({
                 <Link
                   href={`/events/${event.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  aria-label={`Edit ${event.title}`}
+                  aria-label={`${["draft", "published"].includes(event.status) ? "Edit" : "View"} ${event.title}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {compact ? (
@@ -125,7 +128,9 @@ export function EventTable({
                   ) : (
                     <>
                       <Edit3 className="h-3.5 w-3.5" />
-                      Edit
+                      {["draft", "published"].includes(event.status)
+                        ? "Edit"
+                        : "View"}
                     </>
                   )}
                 </Link>

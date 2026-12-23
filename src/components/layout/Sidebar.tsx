@@ -95,7 +95,7 @@ export function Sidebar({
               Organizer workspace
             </p>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {preview ? "Development preview" : "Not connected"}
+              {preview ? "Development preview" : "Authenticated workspace"}
             </p>
           </div>
         </div>

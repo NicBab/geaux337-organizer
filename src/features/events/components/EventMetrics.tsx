@@ -9,15 +9,19 @@ import { Card } from "@/components/ui/Card";
 import type { OrganizerEvent } from "../events.types";
 export function EventMetrics({
   events,
-  preview,
+  unavailable,
   analytics = false,
+  singleEvent = false,
 }: {
   events: OrganizerEvent[];
-  preview: boolean;
+  unavailable: boolean;
   analytics?: boolean;
+  singleEvent?: boolean;
 }) {
   const sum = (key: "views" | "saves" | "ticket_clicks") =>
-    events.reduce((total, event) => total + event[key], 0);
+    events.some((event) => event[key] == null)
+      ? null
+      : events.reduce((total, event) => total + (event[key] ?? 0), 0);
   const metrics = analytics
     ? [
         {
@@ -72,27 +76,45 @@ export function EventMetrics({
         },
       ];
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
-      {metrics.map(({ label, value, icon: Icon, tone }) => (
-        <Card key={label} className="p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-2">
-            <p className="pt-1 text-[12px] font-medium text-muted-foreground sm:text-[13px]">
-              {label}
+    <div
+      className={
+        singleEvent
+          ? "grid grid-cols-2 gap-3 md:grid-cols-3 xl:gap-4"
+          : "grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4"
+      }
+    >
+      {metrics
+        .filter((metric) => !singleEvent || metric.label !== "Published events")
+        .map(({ label, value, icon: Icon, tone }) => (
+          <Card key={label} className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="pt-1 text-[12px] font-medium text-muted-foreground sm:text-[13px]">
+                {label}
+              </p>
+              <span
+                className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-semibold tracking-[-0.055em] sm:text-[32px] tabular">
+              {!unavailable && value !== null
+                ? value.toLocaleString("en-US")
+                : "—"}
             </p>
-            <span
-              className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}
-            >
-              <Icon className="h-[18px] w-[18px]" />
-            </span>
-          </div>
-          <p className="mt-3 text-2xl font-semibold tracking-[-0.055em] sm:text-[32px] tabular">
-            {preview ? value.toLocaleString("en-US") : "—"}
-          </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {preview ? "Sample catalog" : "Not connected"}
-          </p>
-        </Card>
-      ))}
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {label === "Published events" || label === "Draft events"
+                ? unavailable
+                  ? "Unavailable"
+                  : label === "Published events"
+                    ? `${events.length} total listings · ${events.filter((event) => event.status === "passed" || event.status === "archived").length} past`
+                    : "Live listings"
+                : unavailable || value === null
+                  ? "Unavailable"
+                  : "All-time engagement"}
+            </p>
+          </Card>
+        ))}
     </div>
   );
 }

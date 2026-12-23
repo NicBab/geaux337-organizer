@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { MediaImage } from "@/components/ui/MediaImage";
@@ -10,31 +9,13 @@ export function EventImageField({
   value,
   error,
   onChange,
-  preview,
+  disabled = false,
 }: {
   value: string;
   error?: string;
   onChange: (value: string) => void;
-  preview: boolean;
+  disabled?: boolean;
 }) {
-  const [fileError, setFileError] = useState("");
-  function read(file?: File) {
-    if (!file) return;
-    setFileError("");
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      setFileError("Choose a JPEG, PNG, or WebP under 5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") onChange(reader.result);
-    };
-    reader.onerror = () => setFileError("Unable to read this file.");
-    reader.readAsDataURL(file);
-  }
   return (
     <Card className="p-5">
       <h2 className="text-base font-semibold">Cover image</h2>
@@ -52,57 +33,43 @@ export function EventImageField({
             <Button
               variant="outline"
               className="absolute right-2 top-2 min-h-8 px-2"
+              disabled={disabled}
               onClick={() => onChange("")}
               aria-label="Remove cover image"
             >
-              <X className="h-4 w-4" />
+              <X className="size-4" />
             </Button>
           </>
         ) : (
-          <label
-            className="flex h-full cursor-pointer flex-col items-center justify-center gap-2 px-3 text-center"
-            htmlFor="event-cover-file"
-          >
-            <ImagePlus className="h-8 w-8 text-brand" />
-            <span className="text-sm font-medium">Choose a cover image</span>
-            <span className="text-xs text-muted-foreground">
-              JPEG, PNG, WebP · up to 5 MB
-            </span>
-          </label>
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
+            <ImagePlus className="size-8 text-brand" />
+            <span className="text-sm font-medium">Add a cover image URL</span>
+          </div>
         )}
       </div>
-      <input
-        id="event-cover-file"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        disabled={!preview}
-        onChange={(e) => {
-          read(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
       <div className="mt-3">
-        <Label htmlFor="event-image-url">Or use an image URL</Label>
+        <Label htmlFor="event-image-url">Image URL (optional)</Label>
         <Input
           id="event-image-url"
           type="url"
-          value={value.startsWith("data:") ? "" : value}
+          value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="https://…"
+          maxLength={2048}
+          disabled={disabled}
+          aria-invalid={!!error}
           className="mt-2 h-10 rounded-xl bg-background"
         />
       </div>
-      {(error || fileError) && (
+      {error && (
         <p role="alert" className="mt-2 text-xs text-destructive">
-          {error || fileError}
+          {error}
         </p>
       )}
-      {preview && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Images remain local until backend storage is connected.
-        </p>
-      )}
+      <p className="mt-3 text-xs text-muted-foreground">
+        Use a public HTTPS image link. File uploads will be available once
+        storage is connected.
+      </p>
     </Card>
   );
 }

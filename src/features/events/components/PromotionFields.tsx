@@ -74,9 +74,8 @@ export function PromotionFields({
         </span>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-        Preview pricing. No charge, reservation, or live priority is created.
-        Paid placement will stop when the event ends, even if the selected
-        duration is longer.
+        Selecting a plan saves a request only. No payment is processed. Priority
+        begins only when authorized; it ends no later than the event end time.
       </p>
     </Card>
   );

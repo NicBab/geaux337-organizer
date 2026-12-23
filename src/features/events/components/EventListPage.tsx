@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X, RefreshCw } from "lucide-react";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -10,7 +10,8 @@ import { CATEGORIES } from "../event-categories";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { EventTable } from "./EventTable";
 export function EventListPage() {
-  const { events, unavailable } = useEventCatalog();
+  const { events, unavailable, loading, error, busy, refresh } =
+    useEventCatalog();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
@@ -30,7 +31,7 @@ export function EventListPage() {
           order === "title"
             ? a.title.localeCompare(b.title)
             : order === "views"
-              ? b.views - a.views
+              ? (b.views ?? 0) - (a.views ?? 0)
               : (a.start_time || "9999").localeCompare(b.start_time || "9999"),
         ),
     [events, search, status, category, order],
@@ -40,8 +41,22 @@ export function EventListPage() {
       <PageHeading
         title="Events"
         description="Manage event listings and track their publication status."
+        actions={
+          <Button
+            variant="outline"
+            onClick={refresh}
+            disabled={busy || loading}
+          >
+            <RefreshCw className="size-4" /> Refresh
+          </Button>
+        }
       />
       <Card>
+        {error && (
+          <p role="alert" className="px-4 pt-4 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 p-4">
           <div className="relative min-w-[170px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -64,6 +79,9 @@ export function EventListPage() {
             <option value="pending_review">In review</option>
             <option value="cancelled">Cancelled</option>
             <option value="rejected">Rejected</option>
+            <option value="unpublished">Unpublished</option>
+            <option value="passed">Passed</option>
+            <option value="archived">Archived</option>
           </Select>
           <Select
             aria-label="Filter category"
@@ -102,10 +120,12 @@ export function EventListPage() {
         </div>
         <div className="px-4 pb-3 text-xs text-muted-foreground">
           {unavailable
-            ? "Event data not connected"
+            ? loading
+              ? "Loading events…"
+              : "Unable to load events"
             : `${filtered.length} of ${events.length} events`}
         </div>
-        <EventTable events={filtered} />
+        {!unavailable && <EventTable events={filtered} />}
       </Card>
     </>
   );

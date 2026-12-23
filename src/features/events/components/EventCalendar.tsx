@@ -17,7 +17,7 @@ import { cn } from "@/lib/class-names";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { EventStatusBadge } from "./EventStatusBadge";
 export function EventCalendar() {
-  const { events } = useEventCatalog();
+  const { events, loading, error, unavailable } = useEventCatalog();
   const [month, setMonth] = useState<Date>(() => startOfMonth(chicagoDay()));
   const [selected, setSelected] = useState(() =>
     format(chicagoDay(), "yyyy-MM-dd"),
@@ -41,6 +41,11 @@ export function EventCalendar() {
         title="Calendar"
         description="View your scheduled events by date in Central time."
       />
+      {unavailable && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          {loading ? "Loading events…" : error}
+        </p>
+      )}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
