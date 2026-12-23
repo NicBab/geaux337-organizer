@@ -60,3 +60,7 @@ Choose a free standard listing or one of the existing priority plans in the even
 ## Location services — Batch 23
 
 Set `NEXT_PUBLIC_GEOAPIFY_API_KEY` in the existing private .env.local with the browser map key. Choose the city, type the street address and select a matching result. The optional map pin can be adjusted by tapping the map or removed. Editing the address or city clears any prior coordinates. An unlocated event may still be saved or published, but will be absent from the consumer map. Address search uses the authenticated server endpoint; the browser key is used only for map tiles. Install updated lockfile with npm ci. No database migration.
+
+## Event covers — Batch 23A
+
+The event form accepts an uploaded single-frame JPEG, PNG or WebP (up to 10 MiB) or an external HTTPS image URL. Uploads are authenticated against the event API; the server optimizes them and returns a private thumbnail preview. Save and publish are disabled during upload. Selecting another organization clears an uploaded image in the organizer form. Existing managed images can be previewed on reopened events; replacing/removing a cover or entering a URL changes the selection when the event is saved. No storage credentials belong in this repository. Apply the server migration and R2 configuration first.

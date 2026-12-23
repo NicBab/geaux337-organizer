@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/Label";
 import { Card } from "@/components/ui/Card";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useEventCatalog } from "../hooks/useEventCatalog";
+import { useEventImage } from "../hooks/useEventImage";
 import { useEventForm } from "../hooks/useEventForm";
 import { EventDetailsFields } from "./EventDetailsFields";
 import { EventScheduleFields } from "./EventScheduleFields";
@@ -66,14 +67,15 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
     event?.organizationId ?? (owners.length === 1 ? owners[0].id : ""),
   );
   const form = useEventForm(original);
-  const { values, errors, set, build, selectLocation } = form;
+  const { values, errors, set, build, selectLocation, selectImage } = form;
+  const image = useEventImage(values.imageId, organizationId);
   const [notice, setNotice] = useState("");
   const blocked = values.ticket_mode === "native";
   const promoted = values.promotion_plan !== "standard";
   const complete = !!event && !["draft", "published"].includes(event.status);
   const canCancel =
     !!event && ["draft", "published", "pending_review"].includes(event.status);
-  const editable = !unavailable && !busy && !complete;
+  const editable = !unavailable && !busy && !image.uploading && !complete;
   async function apply(status: "draft" | "published") {
     setNotice("");
     if (!editable || (original?.status === "published" && status === "draft"))
@@ -105,7 +107,8 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
     }
   }
   async function remove() {
-    if (!original || !canCancel || busy || unavailable) return;
+    if (!original || !canCancel || busy || image.uploading || unavailable)
+      return;
     if (
       !window.confirm(
         original.status === "draft"
@@ -168,7 +171,10 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
               <Select
                 id="event-organization"
                 value={organizationId}
-                onChange={(e) => setOrganizationId(e.target.value)}
+                onChange={(e) => {
+                  if (values.imageId) selectImage(null);
+                  setOrganizationId(e.target.value);
+                }}
                 disabled={!!event || busy}
                 className="mt-2 w-full"
               >
@@ -223,6 +229,9 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
         <div className="min-w-0 space-y-5">
           <EventImageField
             value={values.image_url}
+            imageId={values.imageId}
+            image={image}
+            onSelect={selectImage}
             error={errors.image_url}
             onChange={(value) => set("image_url", value)}
             disabled={!editable}
@@ -244,7 +253,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   }
                 >
                   <MediaImage
-                    src={values.image_url}
+                    src={image.preview ?? values.image_url}
                     alt=""
                     className="h-full w-full object-cover"
                   />
@@ -332,7 +341,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
               {canCancel && event && (
                 <Button
                   variant="ghost"
-                  disabled={busy || unavailable}
+                  disabled={busy || unavailable || image.uploading}
                   className="text-destructive hover:text-destructive"
                   onClick={() => void remove()}
                 >

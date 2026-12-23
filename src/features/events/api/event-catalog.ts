@@ -2,6 +2,7 @@ import { apiUrl } from "@/config/auth";
 import type {
   OrganizerEvent,
   EventCategory,
+  EventImagePreview,
   LocationSuggestion,
   EventStatus,
   TicketMode,
@@ -16,18 +17,25 @@ async function request<T>(
   token: string | null,
   path: string,
   method = "GET",
-  body?: object,
+  body?: object | File,
 ): Promise<T> {
   if (!token) throw new Error("Sign in to continue.");
+  const binary = body instanceof Blob;
   const response = await fetch(apiUrl + "/api/v1/events/" + path, {
     method,
     headers: {
       Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(body
+        ? {
+            "Content-Type": binary
+              ? "application/octet-stream"
+              : "application/json",
+          }
+        : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (binary ? (body as File) : JSON.stringify(body)) : undefined,
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(method === "GET" ? 20000 : 90000),
   });
   if (!response.ok) {
     const result: { error?: string } = await response.json().catch(() => ({}));
@@ -62,6 +70,7 @@ function fromRecord(row: ManagementEvent): OrganizerEvent {
     city: row.city,
     age_info: row.ageInfo,
     image_url: row.imageUrl ?? undefined,
+    imageId: row.imageId ?? null,
     website_url: row.websiteUrl ?? undefined,
     ticket_mode: row.ticketMode.toLowerCase() as TicketMode,
     promotion_plan: row.requestedPromotionPlan.toLowerCase() as PromotionPlanId,
@@ -149,5 +158,31 @@ export async function searchEventLocations(
     organizationPath(organizationId) + "/location-search",
     "POST",
     { address, city },
+  );
+}
+
+export function uploadEventImage(
+  token: string | null,
+  organizationId: string,
+  file: File,
+) {
+  return request<EventImagePreview>(
+    token,
+    organizationPath(organizationId) + "/images",
+    "POST",
+    file,
+  );
+}
+export function getEventImage(
+  token: string | null,
+  organizationId: string,
+  imageId: string,
+) {
+  return request<EventImagePreview>(
+    token,
+    organizationPath(organizationId) +
+      "/images" +
+      "/" +
+      encodeURIComponent(imageId),
   );
 }
