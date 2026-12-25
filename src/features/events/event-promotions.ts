@@ -57,14 +57,16 @@ export function promotionStatusLabel(
   grant?: PromotionGrant | null,
 ) {
   if (grant) {
-    const plan = getPromotionPlan(grant.plan.toLowerCase() as PromotionPlanId);
     const status = {
-      ACTIVE: "Active · complimentary",
+      ACTIVE:
+        grant.source === "DEVELOPMENT"
+          ? "Active · development test"
+          : "Active · complimentary",
       EXPIRED: "Expired",
       REVOKED: "Revoked",
       INACTIVE: "Inactive",
     }[grant.status];
-    return `${plan.name} · ${status}`;
+    return `${grant.plan === "HOMEPAGE_1D" ? "Homepage featured" : "Category priority"} · ${status}`;
   }
   return requested && requested !== "standard"
     ? `${getPromotionPlan(requested).name} · Requested`

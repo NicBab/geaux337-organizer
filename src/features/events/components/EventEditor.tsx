@@ -215,8 +215,8 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                 </p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Only authorized complimentary placements are active today; paid
-                checkout is not connected.
+                Complimentary and enabled development test placements are shown
+                here. Paid checkout is not connected.
               </p>
             </Card>
           )}
