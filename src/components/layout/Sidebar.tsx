@@ -10,11 +10,12 @@ import {
   Ticket,
   Settings,
   Users,
-  ArrowLeft,
+  Globe,
+  Smartphone,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/class-names";
-import { clientUrl } from "@/config/auth";
+import { clientUrl, marketingUrl } from "@/config/auth";
 
 const main = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -115,11 +116,18 @@ export function Sidebar({
       </nav>
       <div className="border-t border-border p-3">
         <a
-          href={clientUrl + "/profile"}
+          href={marketingUrl}
           className="flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Geaux337
+          <Globe className="h-4 w-4" />
+          geaux337.com
+        </a>
+        <a
+          href={clientUrl}
+          className="flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft"
+        >
+          <Smartphone className="h-4 w-4" />
+          View App
         </a>
       </div>
     </aside>

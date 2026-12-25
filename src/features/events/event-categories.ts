@@ -16,7 +16,10 @@ export function categoryLabel(id: string) {
 }
 
 // Literal Tailwind classes per category so the build keeps them.
-const CATEGORY_STYLES = {
+const CATEGORY_STYLES: Record<
+  string,
+  { text: string; bg: string; soft: string }
+> = {
   music: {
     text: "text-cat-music",
     bg: "bg-cat-music",
@@ -49,7 +52,7 @@ const CATEGORY_STYLES = {
 const BRAND_STYLE = { text: "text-brand", bg: "bg-brand", soft: "bg-brand/10" };
 
 export function categoryStyle(id: EventCategory) {
-  return CATEGORY_STYLES[id] ?? BRAND_STYLE;
+  return Object.hasOwn(CATEGORY_STYLES, id) ? CATEGORY_STYLES[id] : BRAND_STYLE;
 }
 
 export { BRAND_STYLE };

@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
-import { CATEGORIES } from "../event-categories";
+import { useEventCategories } from "../hooks/useEventCategories";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { EventTable } from "./EventTable";
 export function EventListPage() {
   const { events, unavailable, loading, error, busy, refresh } =
     useEventCatalog();
+  const { categories, categoriesError, refreshCategories } =
+    useEventCategories();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
@@ -44,7 +46,10 @@ export function EventListPage() {
         actions={
           <Button
             variant="outline"
-            onClick={refresh}
+            onClick={() => {
+              refresh();
+              refreshCategories();
+            }}
             disabled={busy || loading}
           >
             <RefreshCw className="size-4" /> Refresh
@@ -52,6 +57,18 @@ export function EventListPage() {
         }
       />
       <Card>
+        {categoriesError && (
+          <p role="alert" className="px-4 pt-4 text-sm text-destructive">
+            {categoriesError}{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={refreshCategories}
+            >
+              Retry
+            </button>
+          </p>
+        )}
         {error && (
           <p role="alert" className="px-4 pt-4 text-sm text-destructive">
             {error}
@@ -89,7 +106,7 @@ export function EventListPage() {
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="all">All categories</option>
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.label}
               </option>

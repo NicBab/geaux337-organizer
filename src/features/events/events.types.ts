@@ -1,5 +1,5 @@
-export type EventCategory =
-  "music" | "food" | "festivals" | "family" | "sports" | "arts" | "nightlife";
+export type EventCategory = string;
+export type CategoryOption = { id: string; label: string };
 export type EventStatus =
   | "draft"
   | "pending_review"
@@ -31,6 +31,7 @@ export type OrganizerEvent = {
   title: string;
   description: string;
   category: EventCategory;
+  categoryLabel?: string;
   status: EventStatus;
   start_time: string;
   end_time: string;
@@ -87,7 +88,8 @@ export type EventFormValues = {
 export type EventWrite = {
   title: string;
   description: string;
-  category: Uppercase<EventCategory>;
+  category: string;
+  categoryLabel?: string;
   startsAt: string | null;
   endsAt: string | null;
   venueName: string;

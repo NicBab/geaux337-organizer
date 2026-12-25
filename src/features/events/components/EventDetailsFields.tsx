@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
-import { CATEGORIES } from "../event-categories";
+import { useEventCategories } from "../hooks/useEventCategories";
 import type { EventFormValues } from "../events.types";
 type Props = {
   values: EventFormValues;
@@ -14,6 +14,8 @@ type Props = {
   ) => void;
 };
 export function EventDetailsFields({ values, errors, onChange }: Props) {
+  const { categories, categoriesLoading, categoriesError, refreshCategories } =
+    useEventCategories();
   return (
     <Card className="p-5 sm:p-6">
       <div className="mb-5">
@@ -77,20 +79,38 @@ export function EventDetailsFields({ values, errors, onChange }: Props) {
             <div className="mt-2">
               <Select
                 id="event-category"
+                disabled={categoriesLoading || Boolean(categoriesError)}
                 value={values.category}
                 onChange={(e) => {
-                  const category = CATEGORIES.find(
+                  const category = categories.find(
                     (item) => item.id === e.target.value,
                   );
                   if (category) onChange("category", category.id);
                 }}
               >
-                {CATEGORIES.map((category) => (
+                {!categories.some((c) => c.id === values.category) && (
+                  <option value={values.category}>
+                    {values.category.replaceAll("_", " ")}
+                  </option>
+                )}
+                {categories.map((category) => (
                   <option value={category.id} key={category.id}>
-                    {category.long}
+                    {category.label}
                   </option>
                 ))}
               </Select>
+              {categoriesError && (
+                <p role="alert" className="mt-2 text-xs text-destructive">
+                  {categoriesError}{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={refreshCategories}
+                  >
+                    Retry
+                  </button>
+                </p>
+              )}
             </div>
           </div>
           <div>

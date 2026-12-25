@@ -5,6 +5,8 @@ export const apiUrl =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001";
 export const clientUrl =
   process.env.NEXT_PUBLIC_CLIENT_URL ?? "http://localhost:3001";
+export const marketingUrl =
+  process.env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3000";
 export const organizerUrl =
   process.env.NEXT_PUBLIC_ORGANIZER_URL ?? "http://localhost:3002";
 export const clerkAppearance = {

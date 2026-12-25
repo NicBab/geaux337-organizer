@@ -68,7 +68,8 @@ export function EventTable({
                       {event.title || "Untitled event"}
                     </p>
                     <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                      {categoryLabel(event.category)} · {event.city}
+                      {event.categoryLabel ?? categoryLabel(event.category)} ·{" "}
+                      {event.city}
                     </p>
                     {(event.promotionGrant ||
                       (event.promotion_plan &&

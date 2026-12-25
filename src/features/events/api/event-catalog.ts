@@ -1,7 +1,7 @@
 import { apiUrl } from "@/config/auth";
 import type {
   OrganizerEvent,
-  EventCategory,
+  CategoryOption,
   EventImagePreview,
   LocationSuggestion,
   EventStatus,
@@ -58,7 +58,8 @@ function fromRecord(row: ManagementEvent): OrganizerEvent {
     organizerName: row.hostName,
     title: row.title,
     description: row.description,
-    category: row.category.toLowerCase() as EventCategory,
+    category: row.category.toLowerCase(),
+    categoryLabel: row.categoryLabel,
     status: row.status.toLowerCase() as EventStatus,
     start_time: row.startsAt ?? "",
     end_time: row.endsAt ?? "",
@@ -185,4 +186,28 @@ export function getEventImage(
       "/" +
       encodeURIComponent(imageId),
   );
+}
+
+export async function listEventCategories(
+  signal?: AbortSignal,
+): Promise<CategoryOption[]> {
+  const response = await fetch(apiUrl + "/api/v1/events/categories", {
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error("Unable to load event categories.");
+  const { categories }: { categories: CategoryOption[] } =
+    await response.json();
+  if (
+    !Array.isArray(categories) ||
+    !categories.every(
+      (c) =>
+        typeof c.id === "string" &&
+        /^[A-Z0-9]+(?:_[A-Z0-9]+)*$/.test(c.id) &&
+        c.id !== "ALL" &&
+        typeof c.label === "string",
+    )
+  )
+    throw new Error("Invalid category response.");
+  return categories.map((c) => ({ id: c.id.toLowerCase(), label: c.label }));
 }
