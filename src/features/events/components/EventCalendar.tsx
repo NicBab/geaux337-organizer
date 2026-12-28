@@ -29,8 +29,13 @@ export function EventCalendar() {
     const result = new Map<string, typeof events>();
     for (const e of events)
       if (e.start_time && e.status !== "cancelled" && e.status !== "rejected") {
-        const key = format(chicagoDay(e.start_time), "yyyy-MM-dd");
-        result.set(key, [...(result.get(key) ?? []), e]);
+        const slots = e.schedule?.length
+          ? e.schedule
+          : [{ startsAt: e.start_time, endsAt: e.end_time }];
+        for (const slot of slots) {
+          const key = format(chicagoDay(slot.startsAt), "yyyy-MM-dd");
+          result.set(key, [...(result.get(key) ?? []), e]);
+        }
       }
     return result;
   }, [events]);
@@ -157,7 +162,13 @@ export function EventCalendar() {
                   className="block rounded-xl border border-border p-3 hover:bg-muted"
                 >
                   <p className="text-xs font-medium text-brand">
-                    {formatTime(event.start_time)}
+                    {formatTime(
+                      event.schedule?.find(
+                        (slot) =>
+                          format(chicagoDay(slot.startsAt), "yyyy-MM-dd") ===
+                          selected,
+                      )?.startsAt ?? event.start_time,
+                    )}
                   </p>
                   <p className="mt-1 text-sm font-semibold">{event.title}</p>
                   <p className="mb-2 mt-1 text-xs text-muted-foreground">

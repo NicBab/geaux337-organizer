@@ -46,6 +46,10 @@ function initial(event?: OrganizerEvent): EventFormValues {
     title: event?.title ?? "",
     description: event?.description ?? "",
     category: event?.category ?? "music",
+    schedule: (event?.schedule ?? []).map((slot) => ({
+      startLocal: localDate(slot.startsAt),
+      endLocal: localDate(slot.endsAt),
+    })),
     startLocal: localDate(event?.start_time ?? ""),
     endLocal: localDate(event?.end_time ?? ""),
     venue_name: event?.venue_name ?? "",
@@ -77,6 +81,7 @@ function secureUrl(value: string) {
   }
 }
 export function useEventForm(event?: OrganizerEvent) {
+  const [dirty, setDirty] = useState(false);
   const [values, setValues] = useState<EventFormValues>(() => initial(event));
   const [errors, setErrors] = useState<
     Partial<Record<keyof EventFormValues, string>>
@@ -85,6 +90,7 @@ export function useEventForm(event?: OrganizerEvent) {
     key: K,
     value: EventFormValues[K],
   ) {
+    setDirty(true);
     setValues((previous) => ({
       ...previous,
       [key]: value,
@@ -96,12 +102,14 @@ export function useEventForm(event?: OrganizerEvent) {
     setErrors((previous) => ({ ...previous, [key]: undefined }));
   }
   function selectImage(imageId: string | null) {
+    setDirty(true);
     setValues((previous) => ({ ...previous, imageId, image_url: "" }));
     setErrors((previous) => ({ ...previous, image_url: undefined }));
   }
   function selectLocation(
     suggestion: EventFormValues["location"] & { address: string; city: string },
   ) {
+    setDirty(true);
     setValues((previous) => ({
       ...previous,
       address: suggestion.address,
@@ -113,45 +121,64 @@ export function useEventForm(event?: OrganizerEvent) {
     }));
     setErrors((previous) => ({ ...previous, address: undefined }));
   }
-  function build(status: "draft" | "published"): EventWrite | null {
+  function build(
+    status: "draft" | "published",
+    snapshot = values,
+    markErrors = true,
+  ): EventWrite | null {
     const next: typeof errors = {};
-    const title = values.title.trim();
+    const title = snapshot.title.trim();
     if (!title) next.title = "Enter an event name.";
     const mustComplete = status !== "draft";
-    const start = utcDate(values.startLocal),
-      end = utcDate(values.endLocal);
-    if (mustComplete && !values.description.trim())
+    const schedule = snapshot.schedule.map((slot) => ({
+      startsAt: utcDate(slot.startLocal),
+      endsAt: utcDate(slot.endLocal),
+    }));
+    if (
+      schedule.some(
+        (slot, i) =>
+          !slot.startsAt ||
+          !slot.endsAt ||
+          slot.endsAt <= slot.startsAt ||
+          (i > 0 && slot.startsAt < schedule[i - 1]!.endsAt),
+      )
+    )
+      next.schedule =
+        "Enter valid, non-overlapping start and end times for every day.";
+    const start = schedule[0]?.startsAt ?? utcDate(snapshot.startLocal),
+      end = schedule.at(-1)?.endsAt ?? utcDate(snapshot.endLocal);
+    if (mustComplete && !snapshot.description.trim())
       next.description = "Describe your event.";
-    if (mustComplete && !values.venue_name.trim())
+    if (mustComplete && !snapshot.venue_name.trim())
       next.venue_name = "Enter a venue name.";
-    if (mustComplete && !values.address.trim())
+    if (mustComplete && !snapshot.address.trim())
       next.address = "Enter the venue address.";
-    if ((mustComplete || values.startLocal) && !start)
+    if ((mustComplete || snapshot.startLocal) && !start)
       next.startLocal = "Choose a valid local start date and time.";
-    if ((mustComplete || values.endLocal) && !end)
+    if ((mustComplete || snapshot.endLocal) && !end)
       next.endLocal = "Choose a valid local end date and time.";
     if (start && end && end <= start)
       next.endLocal = "End time must be after the start time.";
-    const external = values.ticket_mode === "external",
-      native = values.ticket_mode === "native";
+    const external = snapshot.ticket_mode === "external",
+      native = snapshot.ticket_mode === "native";
     if (
       external &&
-      (mustComplete || values.ticket_url) &&
-      !secureUrl(values.ticket_url.trim())
+      (mustComplete || snapshot.ticket_url) &&
+      !secureUrl(snapshot.ticket_url.trim())
     )
       next.ticket_url = "Enter a full HTTPS ticket URL.";
-    if (values.website_url.trim() && !secureUrl(values.website_url.trim()))
+    if (snapshot.website_url.trim() && !secureUrl(snapshot.website_url.trim()))
       next.website_url = "Enter a full HTTPS business website URL.";
-    const price = values.price.trim() === "" ? 0 : Number(values.price);
+    const price = snapshot.price.trim() === "" ? 0 : Number(snapshot.price);
     if (
       (native || external) &&
       (!Number.isFinite(price) ||
         price < 0 ||
         price > 100000 ||
-        !/^\d+(\.\d{1,2})?$/.test(values.price.trim() || "0"))
+        !/^\d+(\.\d{1,2})?$/.test(snapshot.price.trim() || "0"))
     )
       next.price = "Enter a valid price with up to 2 decimal places.";
-    const maxPerOrder = Number(values.max_per_order);
+    const maxPerOrder = Number(snapshot.max_per_order);
     if (
       native &&
       (!Number.isSafeInteger(maxPerOrder) ||
@@ -159,48 +186,79 @@ export function useEventForm(event?: OrganizerEvent) {
         maxPerOrder > 100)
     )
       next.max_per_order = "Enter a whole-number limit from 1 to 100.";
-    const capacity = Number(values.capacity);
+    const capacity = Number(snapshot.capacity);
     if (
       native &&
-      (mustComplete || values.capacity) &&
+      (mustComplete || snapshot.capacity) &&
       (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100000)
     )
       next.capacity = "Enter a whole-number capacity from 1 to 100,000.";
-    if (values.image_url.trim() && !secureUrl(values.image_url.trim()))
+    if (snapshot.image_url.trim() && !secureUrl(snapshot.image_url.trim()))
       next.image_url = "Use a valid HTTPS image URL.";
-    if (native && values.capacity.trim() && maxPerOrder > capacity)
+    if (native && snapshot.capacity.trim() && maxPerOrder > capacity)
       next.max_per_order = "Maximum tickets per order cannot exceed capacity.";
-    setErrors(next);
+    if (mustComplete && native)
+      next.ticket_mode = "Native ticketing is not available yet.";
+    if (markErrors) setErrors(next);
     if (Object.keys(next).length) return null;
     return {
       title,
-      description: values.description.trim(),
-      category: values.category.toUpperCase() as Uppercase<
+      description: snapshot.description.trim(),
+      category: snapshot.category.toUpperCase() as Uppercase<
         EventFormValues["category"]
       >,
+      schedule,
       startsAt: start || null,
       endsAt: end || null,
-      venueName: values.venue_name.trim(),
-      address: values.address.trim(),
-      city: values.city,
-      ageInfo: values.age_info,
-      imageId: values.imageId,
-      imageUrl: values.imageId ? null : values.image_url.trim() || null,
-      websiteUrl: values.website_url.trim() || null,
-      latitude: values.location?.latitude ?? null,
-      longitude: values.location?.longitude ?? null,
-      ticketMode: values.ticket_mode.toUpperCase() as Uppercase<
+      venueName: snapshot.venue_name.trim(),
+      address: snapshot.address.trim(),
+      city: snapshot.city,
+      ageInfo: snapshot.age_info,
+      imageId: snapshot.imageId,
+      imageUrl: snapshot.imageId ? null : snapshot.image_url.trim() || null,
+      websiteUrl: snapshot.website_url.trim() || null,
+      latitude: snapshot.location?.latitude ?? null,
+      longitude: snapshot.location?.longitude ?? null,
+      ticketMode: snapshot.ticket_mode.toUpperCase() as Uppercase<
         EventFormValues["ticket_mode"]
       >,
-      ticketUrl: external ? values.ticket_url.trim() || null : null,
+      ticketUrl: external ? snapshot.ticket_url.trim() || null : null,
       priceCents: external || native ? Math.round(price * 100) : 0,
       maxPerOrder: native ? maxPerOrder : null,
-      capacity: native && values.capacity.trim() ? capacity : null,
-      requestedPromotionPlan: values.promotion_plan.toUpperCase() as Uppercase<
-        EventFormValues["promotion_plan"]
-      >,
+      capacity: native && snapshot.capacity.trim() ? capacity : null,
+      requestedPromotionPlan:
+        snapshot.promotion_plan.toUpperCase() as Uppercase<
+          EventFormValues["promotion_plan"]
+        >,
       intent: status === "published" ? "PUBLISH" : "DRAFT",
     };
   }
-  return { values, errors, set, build, selectLocation, selectImage };
+  function load(snapshot: EventFormValues) {
+    setValues(snapshot);
+    setDirty(true);
+    setErrors({});
+  }
+  function resetForAnother() {
+    setDirty(false);
+    setValues((previous) => ({
+      ...initial(),
+      venue_name: previous.venue_name,
+      address: previous.address,
+      city: previous.city,
+      location: previous.location,
+      website_url: previous.website_url,
+    }));
+    setErrors({});
+  }
+  return {
+    values,
+    dirty,
+    load,
+    errors,
+    set,
+    build,
+    selectLocation,
+    selectImage,
+    resetForAnother,
+  };
 }

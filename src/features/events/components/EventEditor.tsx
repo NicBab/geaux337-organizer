@@ -21,6 +21,8 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { useEventCatalog } from "../hooks/useEventCatalog";
 import { useEventImage } from "../hooks/useEventImage";
 import { useEventForm } from "../hooks/useEventForm";
+import { useEventBatch } from "../hooks/useEventBatch";
+import { EventBatchQueue } from "./EventBatchQueue";
 import { EventDetailsFields } from "./EventDetailsFields";
 import { EventScheduleFields } from "./EventScheduleFields";
 import { EventImageField } from "./EventImageField";
@@ -67,16 +69,33 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
     event?.organizationId ?? (owners.length === 1 ? owners[0].id : ""),
   );
   const form = useEventForm(original);
-  const { values, errors, set, build, selectLocation, selectImage } = form;
+  const {
+    values,
+    errors,
+    set,
+    build,
+    selectLocation,
+    selectImage,
+    resetForAnother,
+  } = form;
   const image = useEventImage(values.imageId, organizationId);
+  const batch = useEventBatch(form, (input, id) =>
+    save(organizationId, input, undefined, id),
+  );
   const [notice, setNotice] = useState("");
   const blocked = values.ticket_mode === "native";
   const promoted = values.promotion_plan !== "standard";
   const complete = !!event && !["draft", "published"].includes(event.status);
   const canCancel =
     !!event && ["draft", "published", "pending_review"].includes(event.status);
-  const editable = !unavailable && !busy && !image.uploading && !complete;
-  async function apply(status: "draft" | "published") {
+  const editable =
+    !unavailable && !busy && !batch.busy && !image.uploading && !complete;
+  async function submitBatch(status: "draft" | "published") {
+    if (!editable || event || !organizationId) return;
+    if (await batch.submit(status)) router.push("/events");
+  }
+
+  async function apply(status: "draft" | "published", another = false) {
     setNotice("");
     if (!editable || (original?.status === "published" && status === "draft"))
       return;
@@ -97,6 +116,16 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
     }
     try {
       const result = await save(organizationId, input, original);
+      if (another) {
+        resetForAnother();
+        setNotice(
+          status === "draft"
+            ? "Draft saved. Create another event below."
+            : "Event published. Create another event below.",
+        );
+        window.scrollTo({ top: 0 });
+        return;
+      }
       setOriginal(result);
       setNotice(status === "draft" ? "Draft saved." : "Event published.");
       if (!event) router.push(`/events/${result.id}`);
@@ -130,6 +159,16 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
     <>
       <Link
         href="/events"
+        onClick={(e) => {
+          if (
+            batch.busy ||
+            (batch.active &&
+              !window.confirm(
+                "Discard the unsaved batch? Already saved events will remain.",
+              ))
+          )
+            e.preventDefault();
+        }}
         className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -160,7 +199,8 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void apply("published");
+          if (batch.active) void submitBatch("published");
+          else void apply("published");
         }}
         className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]"
       >
@@ -175,7 +215,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   if (values.imageId) selectImage(null);
                   setOrganizationId(e.target.value);
                 }}
-                disabled={!!event || busy}
+                disabled={!!event || busy || batch.active}
                 className="mt-2 w-full"
               >
                 <option value="">Select organization</option>
@@ -277,9 +317,13 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   </p>
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <CalendarDays className="size-3.5 shrink-0" />
-                    {values.startLocal
-                      ? values.startLocal.replace("T", " ")
-                      : "Date to be set"}
+                    {values.schedule.length > 1
+                      ? `${values.schedule.length} scheduled days`
+                      : values.schedule[0]?.startLocal || values.startLocal
+                        ? (
+                            values.schedule[0]?.startLocal || values.startLocal
+                          ).replace("T", " ")
+                        : "Date to be set"}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <MapPin className="size-3.5 shrink-0" />
@@ -302,6 +346,15 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
               )}
             </div>
           </Card>
+          {!event && (
+            <EventBatchQueue
+              batch={batch}
+              disabled={!editable || !organizationId}
+              dirty={form.dirty}
+              onSubmit={(status) => void submitBatch(status)}
+              onFormFocus={() => window.scrollTo({ top: 0 })}
+            />
+          )}
           <Card className="p-5">
             <h2 className="text-base font-semibold">Publication</h2>
             <p className="mt-2 flex gap-2 text-xs leading-relaxed text-muted-foreground">
@@ -309,47 +362,69 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
               Approved, activated organizers can publish directly. Geaux337
               administrators may reject or remove listings.
             </p>
-            <div className="mt-5 grid gap-2">
-              <Button
-                variant="outline"
-                disabled={
-                  !editable ||
-                  original?.status === "published" ||
-                  !organizationId
-                }
-                onClick={() => void apply("draft")}
-              >
-                <Save className="size-4" />
-                Save draft
-              </Button>
-              <Button
-                type="submit"
-                disabled={!editable || blocked || !organizationId}
-                title={
-                  blocked
-                    ? "Native ticketing is not available for launch"
-                    : undefined
-                }
-              >
-                <Send className="size-4" />
-                {busy
-                  ? "Saving…"
-                  : original?.status === "published"
-                    ? "Save changes"
-                    : "Publish event"}
-              </Button>
-              {canCancel && event && (
+            {!batch.active && (
+              <div className="mt-5 grid gap-2">
                 <Button
-                  variant="ghost"
-                  disabled={busy || unavailable || image.uploading}
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => void remove()}
+                  variant="outline"
+                  disabled={
+                    !editable ||
+                    original?.status === "published" ||
+                    !organizationId
+                  }
+                  onClick={() => void apply("draft")}
                 >
-                  <Trash2 className="size-4" />
-                  {event.status === "draft" ? "Cancel draft" : "Cancel event"}
+                  <Save className="size-4" />
+                  Save draft
                 </Button>
-              )}
-            </div>
+                {!event && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!editable || !organizationId}
+                    onClick={() => void apply("draft", true)}
+                  >
+                    Save draft &amp; create another
+                  </Button>
+                )}
+                {!event && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!editable || blocked || !organizationId}
+                    onClick={() => void apply("published", true)}
+                  >
+                    Publish &amp; create another
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  disabled={!editable || blocked || !organizationId}
+                  title={
+                    blocked
+                      ? "Native ticketing is not available for launch"
+                      : undefined
+                  }
+                >
+                  <Send className="size-4" />
+                  {busy
+                    ? "Saving…"
+                    : original?.status === "published"
+                      ? "Save changes"
+                      : "Publish event"}
+                </Button>
+                {canCancel && event && (
+                  <Button
+                    variant="ghost"
+                    disabled={busy || unavailable || image.uploading}
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => void remove()}
+                  >
+                    <Trash2 className="size-4" />
+                    {event.status === "draft" ? "Cancel draft" : "Cancel event"}
+                  </Button>
+                )}
+              </div>
+            )}
             {notice && (
               <div
                 role="status"

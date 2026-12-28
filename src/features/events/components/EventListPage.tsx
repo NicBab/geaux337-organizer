@@ -8,10 +8,12 @@ import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
 import { useEventCategories } from "../hooks/useEventCategories";
 import { useEventCatalog } from "../hooks/useEventCatalog";
+import { useDuplicateEvent } from "../hooks/useDuplicateEvent";
 import { EventTable } from "./EventTable";
 export function EventListPage() {
   const { events, unavailable, loading, error, busy, refresh } =
     useEventCatalog();
+  const duplication = useDuplicateEvent();
   const { categories, categoriesError, refreshCategories } =
     useEventCategories();
   const [search, setSearch] = useState("");
@@ -142,7 +144,18 @@ export function EventListPage() {
               : "Unable to load events"
             : `${filtered.length} of ${events.length} events`}
         </div>
-        {!unavailable && <EventTable events={filtered} />}
+        {duplication.error && (
+          <p role="alert" className="px-4 pb-3 text-sm text-destructive">
+            {duplication.error}
+          </p>
+        )}
+        {!unavailable && (
+          <EventTable
+            events={filtered}
+            onDuplicate={(event) => void duplication.copy(event)}
+            duplicateDisabled={duplication.disabled}
+          />
+        )}
       </Card>
     </>
   );

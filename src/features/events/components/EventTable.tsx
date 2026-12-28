@@ -2,7 +2,13 @@
 import Link from "next/link";
 import { promotionStatusLabel } from "../event-promotions";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, CalendarDays, ChevronRight, Edit3 } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  ChevronRight,
+  Edit3,
+  Copy,
+} from "lucide-react";
 import type { OrganizerEvent } from "../events.types";
 import { EventStatusBadge } from "./EventStatusBadge";
 import { MediaImage } from "@/components/ui/MediaImage";
@@ -11,9 +17,13 @@ import { categoryLabel } from "../event-categories";
 export function EventTable({
   events,
   compact = false,
+  onDuplicate,
+  duplicateDisabled = false,
 }: {
   events: OrganizerEvent[];
   compact?: boolean;
+  onDuplicate?: (event: OrganizerEvent) => void;
+  duplicateDisabled?: boolean;
 }) {
   const router = useRouter();
   return events.length === 0 ? (
@@ -117,7 +127,21 @@ export function EventTable({
                   </td>
                 </>
               )}
-              <td className="px-4 py-3.5 text-right">
+              <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                {onDuplicate && (
+                  <button
+                    type="button"
+                    disabled={duplicateDisabled}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDuplicate(event);
+                    }}
+                    aria-label={`Duplicate ${event.title}`}
+                    className="mr-2 inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  >
+                    <Copy className="size-3.5" /> Duplicate
+                  </button>
+                )}
                 <Link
                   href={`/events/${event.id}`}
                   onClick={(e) => e.stopPropagation()}

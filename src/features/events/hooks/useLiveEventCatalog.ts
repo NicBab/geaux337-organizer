@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { listEvents, saveEvent, cancelEvent } from "../api/event-catalog";
+import {
+  listEvents,
+  saveEvent,
+  cancelEvent,
+  duplicateEvent,
+} from "../api/event-catalog";
 import type { OrganizerEvent, EventWrite } from "../events.types";
 import type { OrganizationMembership } from "@/features/organization/organization.types";
 
@@ -87,12 +92,18 @@ export function useLiveEventCatalog(getToken: () => Promise<string | null>) {
       organizationId: string,
       input: EventWrite,
       existing?: OrganizerEvent,
+      requestId?: string,
     ) => {
       if (!current?.owners.some((org) => org.id === organizationId))
         throw new Error("Select an active organization.");
       return mutate((token) =>
-        saveEvent(token, organizationId, input, existing),
+        saveEvent(token, organizationId, input, existing, requestId),
       );
+    },
+    duplicate: (event: OrganizerEvent, requestId: string) => {
+      if (!current?.owners.some((org) => org.id === event.organizationId))
+        throw new Error("Select an active organization.");
+      return mutate((token) => duplicateEvent(token, event, requestId));
     },
     cancel: (event: OrganizerEvent) =>
       mutate((token) => cancelEvent(token, event)),

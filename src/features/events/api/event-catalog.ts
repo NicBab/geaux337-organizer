@@ -13,6 +13,15 @@ import type {
 } from "../events.types";
 import { listMemberships } from "@/features/organization/api/organizations";
 
+export class EventRequestError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(
   token: string | null,
   path: string,
@@ -39,7 +48,8 @@ async function request<T>(
   });
   if (!response.ok) {
     const result: { error?: string } = await response.json().catch(() => ({}));
-    throw new Error(
+    throw new EventRequestError(
+      response.status,
       result.error ?? "Event service is temporarily unavailable.",
     );
   }
@@ -61,6 +71,7 @@ function fromRecord(row: ManagementEvent): OrganizerEvent {
     category: row.category.toLowerCase(),
     categoryLabel: row.categoryLabel,
     status: row.status.toLowerCase() as EventStatus,
+    schedule: row.schedule ?? [],
     start_time: row.startsAt ?? "",
     end_time: row.endsAt ?? "",
     archiveAt: row.archiveAt,
@@ -119,6 +130,7 @@ export async function saveEvent(
   organizationId: string,
   input: EventWrite,
   existing?: OrganizerEvent,
+  requestId?: string,
 ) {
   if (existing && existing.organizationId !== organizationId)
     throw new Error("Event organization changed.");
@@ -127,10 +139,14 @@ export async function saveEvent(
     token,
     existing ? path + "/" + encodeURIComponent(existing.id) : path,
     existing ? "PATCH" : "POST",
-    existing ? { ...input, version: existing.version } : input,
+    existing
+      ? { ...input, version: existing.version }
+      : { ...input, ...(requestId ? { requestId } : {}) },
   );
   if (result.event.organizationId !== organizationId)
     throw new Error("Unexpected event organization.");
+  if (requestId && result.event.id !== requestId)
+    throw new Error("Unexpected event request response.");
   return fromRecord(result.event);
 }
 export async function cancelEvent(token: string | null, event: OrganizerEvent) {
@@ -210,4 +226,25 @@ export async function listEventCategories(
   )
     throw new Error("Invalid category response.");
   return categories.map((c) => ({ id: c.id.toLowerCase(), label: c.label }));
+}
+
+export async function duplicateEvent(
+  token: string | null,
+  event: OrganizerEvent,
+  requestId: string,
+) {
+  const result = await request<{ event: ManagementEvent }>(
+    token,
+    organizationPath(event.organizationId) +
+      "/" +
+      encodeURIComponent(event.id) +
+      "/duplicate",
+    "POST",
+    { version: event.version, requestId },
+  );
+  if (result.event.organizationId !== event.organizationId)
+    throw new Error("Unexpected event organization.");
+  if (result.event.id !== requestId || result.event.status !== "DRAFT")
+    throw new Error("Unexpected duplicate response.");
+  return fromRecord(result.event);
 }

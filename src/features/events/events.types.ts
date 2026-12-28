@@ -33,6 +33,7 @@ export type OrganizerEvent = {
   category: EventCategory;
   categoryLabel?: string;
   status: EventStatus;
+  schedule?: EventSchedule[];
   start_time: string;
   end_time: string;
   venue_name: string;
@@ -62,7 +63,11 @@ export type LocationSuggestion = EventLocation & {
   city: string;
 };
 
+export type EventSchedule = { startsAt: string; endsAt: string };
+export type LocalSchedule = { startLocal: string; endLocal: string };
+
 export type EventFormValues = {
+  schedule: LocalSchedule[];
   location: EventLocation | null;
   title: string;
   description: string;
@@ -90,6 +95,7 @@ export type EventWrite = {
   description: string;
   category: string;
   categoryLabel?: string;
+  schedule?: EventSchedule[];
   startsAt: string | null;
   endsAt: string | null;
   venueName: string;
