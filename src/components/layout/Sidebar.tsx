@@ -20,6 +20,7 @@ import { clientUrl, marketingUrl } from "@/config/auth";
 const main = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/events", label: "Events", icon: CalendarDays },
+  { href: "/event-claims", label: "Claim Events", icon: CalendarDays },
   { href: "/ticketing", label: "Ticketing", icon: Ticket },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },

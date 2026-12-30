@@ -118,8 +118,12 @@ export function EventTable({
                       </span>
                     ) : event.ticket_mode === "native" ? (
                       "Native (future)"
+                    ) : event.ticket_mode === "at_door" ? (
+                      "At door"
+                    ) : event.ticket_mode === "unknown" ? (
+                      "Unconfirmed"
                     ) : (
-                      "No tickets"
+                      "Free"
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-right tabular">

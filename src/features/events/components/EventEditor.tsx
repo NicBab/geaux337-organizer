@@ -309,7 +309,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                     {values.ticket_mode === "none"
                       ? "Free"
                       : values.price
-                        ? `$${values.price}`
+                        ? `$${values.price}${values.ticket_mode === "at_door" ? " at door" : ""}`
                         : "Price TBD"}
                   </p>
                   <p className="mt-1 text-[15px] font-semibold leading-snug">

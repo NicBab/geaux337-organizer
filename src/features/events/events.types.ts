@@ -18,7 +18,7 @@ export type PromotionGrant = {
   status: "ACTIVE" | "EXPIRED" | "REVOKED" | "INACTIVE";
   source: "COMPLIMENTARY" | "DEVELOPMENT";
 };
-export type TicketMode = "none" | "external" | "native";
+export type TicketMode = "none" | "external" | "native" | "at_door" | "unknown";
 export type OrganizerEvent = {
   id: string;
   version: number;
@@ -42,7 +42,7 @@ export type OrganizerEvent = {
   image_url?: string;
   imageId?: string | null;
   age_info: string;
-  price: number;
+  price: number | null;
   ticket_mode: TicketMode;
   promotion_plan?: PromotionPlanId;
   promotionGrant?: PromotionGrant | null;
@@ -109,7 +109,7 @@ export type EventWrite = {
   longitude: number | null;
   ticketMode: Uppercase<TicketMode>;
   ticketUrl: string | null;
-  priceCents: number;
+  priceCents: number | null;
   capacity: number | null;
   maxPerOrder: number | null;
   requestedPromotionPlan: Uppercase<PromotionPlanId>;

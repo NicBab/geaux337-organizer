@@ -89,7 +89,7 @@ function fromRecord(row: ManagementEvent): OrganizerEvent {
     promotionGrant: row.promotionGrant ?? null,
     promotionEligible: row.promotionEligible === true,
     ticket_url: row.ticketUrl ?? undefined,
-    price: row.priceCents / 100,
+    price: row.priceCents === null ? null : row.priceCents / 100,
     capacity: row.capacity ?? undefined,
     max_per_order: row.maxPerOrder ?? undefined,
     lastReason: row.lastReason ?? undefined,

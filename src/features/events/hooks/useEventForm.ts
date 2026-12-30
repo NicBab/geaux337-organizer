@@ -62,7 +62,7 @@ function initial(event?: OrganizerEvent): EventFormValues {
     promotion_plan: event?.promotion_plan ?? "standard",
     website_url: event?.website_url ?? "",
     ticket_url: event?.ticket_url ?? "",
-    price: event ? String(event.price) : "",
+    price: event ? (event.price === null ? "" : String(event.price)) : "",
     max_per_order: String(event?.max_per_order ?? 6),
     capacity: event?.capacity === undefined ? "" : String(event.capacity),
   };
@@ -169,15 +169,22 @@ export function useEventForm(event?: OrganizerEvent) {
       next.ticket_url = "Enter a full HTTPS ticket URL.";
     if (snapshot.website_url.trim() && !secureUrl(snapshot.website_url.trim()))
       next.website_url = "Enter a full HTTPS business website URL.";
-    const price = snapshot.price.trim() === "" ? 0 : Number(snapshot.price);
+    const price = snapshot.price.trim() === "" ? null : Number(snapshot.price);
     if (
-      (native || external) &&
+      snapshot.ticket_mode !== "none" &&
+      price !== null &&
       (!Number.isFinite(price) ||
         price < 0 ||
         price > 100000 ||
         !/^\d+(\.\d{1,2})?$/.test(snapshot.price.trim() || "0"))
     )
       next.price = "Enter a valid price with up to 2 decimal places.";
+    if (
+      (snapshot.ticket_mode === "at_door" ||
+        snapshot.ticket_mode === "unknown") &&
+      price === 0
+    )
+      next.price = "Select free admission for a confirmed zero price.";
     const maxPerOrder = Number(snapshot.max_per_order);
     if (
       native &&
@@ -223,7 +230,14 @@ export function useEventForm(event?: OrganizerEvent) {
         EventFormValues["ticket_mode"]
       >,
       ticketUrl: external ? snapshot.ticket_url.trim() || null : null,
-      priceCents: external || native ? Math.round(price * 100) : 0,
+      priceCents:
+        snapshot.ticket_mode === "none"
+          ? 0
+          : native
+            ? Math.round((price ?? 0) * 100)
+            : price === null
+              ? null
+              : Math.round(price * 100),
       maxPerOrder: native ? maxPerOrder : null,
       capacity: native && snapshot.capacity.trim() ? capacity : null,
       requestedPromotionPlan:

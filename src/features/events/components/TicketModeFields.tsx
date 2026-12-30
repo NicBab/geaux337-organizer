@@ -16,8 +16,22 @@ const options = [
   {
     mode: "none",
     title: "No tickets required",
-    description: "Free entry or walk-in event.",
+    description: "Confirmed free admission.",
     icon: CalendarCheck,
+  },
+  {
+    mode: "at_door",
+    title: "Pay at the door",
+    description:
+      "Admission is collected at the venue; no online ticket link needed.",
+    icon: Ticket,
+  },
+  {
+    mode: "unknown",
+    title: "Admission unconfirmed",
+    description:
+      "Display price or admission details as unconfirmed until known.",
+    icon: Info,
   },
   {
     mode: "external",
@@ -114,7 +128,7 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
               step="0.01"
               value={values.price}
               onChange={(e) => onChange("price", e.target.value)}
-              placeholder="0.00"
+              placeholder="Unknown if blank"
               className="mt-2 h-11 max-w-[220px] rounded-xl bg-background"
               aria-invalid={!!errors.price}
             />
@@ -124,6 +138,28 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
               </p>
             )}
           </div>
+        </div>
+      )}
+      {(values.ticket_mode === "at_door" ||
+        values.ticket_mode === "unknown") && (
+        <div className="mt-5">
+          <Label htmlFor="admission-price">Admission price ($)</Label>
+          <Input
+            id="admission-price"
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={values.price}
+            onChange={(e) => onChange("price", e.target.value)}
+            placeholder="Unknown if blank"
+            className="mt-2 h-11 max-w-[220px] rounded-xl bg-background"
+            aria-invalid={!!errors.price}
+          />
+          {errors.price && (
+            <p role="alert" className="mt-1.5 text-xs text-destructive">
+              {errors.price}
+            </p>
+          )}
         </div>
       )}
       {values.ticket_mode === "native" && (
