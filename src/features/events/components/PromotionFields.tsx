@@ -74,9 +74,9 @@ export function PromotionFields({
         </span>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-        Selecting a plan saves a request. If local development promotion testing
-        is enabled on the server, newly selected plans activate on publication
-        without payment. Otherwise priority begins only when authorized.
+        Publish or save the event normally. Eligible published events can use
+        checkout when enabled. Priority begins only after verified payment or an
+        administrator grant.
       </p>
     </Card>
   );

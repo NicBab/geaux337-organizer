@@ -51,16 +51,23 @@ export function EventScheduleFields({
                   { startLocal: values.startLocal, endLocal: values.endLocal },
                 ]);
               else {
+                if (
+                  values.schedule.length > 1 &&
+                  !window.confirm(
+                    "Keep only the first time slot? The other time slots will be removed when you save.",
+                  )
+                )
+                  return;
                 onChange("startLocal", values.schedule[0]?.startLocal ?? "");
                 onChange("endLocal", values.schedule[0]?.endLocal ?? "");
                 onChange("schedule", []);
               }
             }}
           />
-          Multi-day event
+          Multi-day / multi-time event
         </label>
         {values.schedule.length ? (
-          <MultiDayFields
+          <MultipleTimeFields
             values={values}
             errors={errors}
             onChange={onChange}
@@ -126,59 +133,95 @@ function nextDate(value: string) {
   day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10) + value.slice(10);
 }
-function MultiDayFields({
+function MultipleTimeFields({
   values,
   errors,
   onChange,
   editable,
 }: Pick<Props, "values" | "errors" | "onChange" | "editable">) {
-  const days = values.schedule;
+  const slots = values.schedule;
+  const canAdd = editable && slots.length < 31;
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        One event listing with individual hours for consecutive days.
+        One listing with multiple showtimes on the same day or across
+        consecutive days. Enter times in chronological order.
       </p>
-      {days.map((day, index) => (
-        <div key={index} className="rounded-xl border border-border p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-medium">Day {index + 1}</span>
-            {index === days.length - 1 && index > 0 && (
+      {slots.map((slot, index) => {
+        const date = slot.startLocal.slice(0, 10);
+        const lastOnDay = slots[index + 1]?.startLocal.slice(0, 10) !== date;
+        const canAddTime =
+          canAdd &&
+          !!slot.startLocal &&
+          !!slot.endLocal &&
+          slot.endLocal.slice(0, 10) === date &&
+          lastOnDay;
+        return (
+          <div key={index} className="rounded-xl border border-border p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-medium">Time slot {index + 1}</span>
+              {slots.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!editable}
+                  onClick={() =>
+                    onChange(
+                      "schedule",
+                      slots.filter((_, i) => i !== index),
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["startLocal", "endLocal"] as const).map((key) => (
+                <div key={key} className="min-w-0">
+                  <Label htmlFor={`schedule-${index}-${key}`}>
+                    {key === "startLocal" ? "Starts" : "Ends"}
+                  </Label>
+                  <Input
+                    id={`schedule-${index}-${key}`}
+                    type="datetime-local"
+                    value={slot[key]}
+                    disabled={!editable}
+                    onChange={(e) =>
+                      onChange(
+                        "schedule",
+                        slots.map((slot, i) =>
+                          i === index
+                            ? { ...slot, [key]: e.target.value }
+                            : slot,
+                        ),
+                      )
+                    }
+                    className="mt-2 h-11 min-w-0 rounded-xl bg-background"
+                  />
+                </div>
+              ))}
+            </div>
+            {lastOnDay && (
               <Button
+                className="mt-3"
                 type="button"
-                variant="ghost"
-                disabled={!editable}
-                onClick={() => onChange("schedule", days.slice(0, -1))}
+                variant="outline"
+                disabled={!canAddTime}
+                onClick={() =>
+                  onChange("schedule", [
+                    ...slots.slice(0, index + 1),
+                    { startLocal: slot.endLocal, endLocal: "" },
+                    ...slots.slice(index + 1),
+                  ])
+                }
               >
-                Remove
+                + Add time this day
               </Button>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(["startLocal", "endLocal"] as const).map((key) => (
-              <div key={key} className="min-w-0">
-                <Label htmlFor={`schedule-${index}-${key}`}>
-                  {key === "startLocal" ? "Starts" : "Ends"}
-                </Label>
-                <Input
-                  id={`schedule-${index}-${key}`}
-                  type="datetime-local"
-                  value={day[key]}
-                  disabled={!editable}
-                  onChange={(e) =>
-                    onChange(
-                      "schedule",
-                      days.map((slot, i) =>
-                        i === index ? { ...slot, [key]: e.target.value } : slot,
-                      ),
-                    )
-                  }
-                  className="mt-2 h-11 min-w-0 rounded-xl bg-background"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {errors.schedule && (
         <p role="alert" className="text-xs text-destructive">
           {errors.schedule}
@@ -188,15 +231,12 @@ function MultiDayFields({
         type="button"
         variant="outline"
         disabled={
-          !editable ||
-          days.length >= 31 ||
-          !days.at(-1)?.startLocal ||
-          !days.at(-1)?.endLocal
+          !canAdd || !slots.at(-1)?.startLocal || !slots.at(-1)?.endLocal
         }
         onClick={() => {
-          const last = days.at(-1)!;
+          const last = slots.at(-1)!;
           onChange("schedule", [
-            ...days,
+            ...slots,
             {
               startLocal: nextDate(last.startLocal),
               endLocal: nextDate(last.endLocal),
@@ -206,6 +246,11 @@ function MultiDayFields({
       >
         + Add next day
       </Button>
+      {slots.length >= 31 && (
+        <p className="text-xs text-muted-foreground">
+          Maximum 31 time slots per event.
+        </p>
+      )}
     </div>
   );
 }

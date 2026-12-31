@@ -248,3 +248,43 @@ export async function duplicateEvent(
     throw new Error("Unexpected duplicate response.");
   return fromRecord(result.event);
 }
+
+export type PromotionCheckoutStatus = {
+  enabled: boolean;
+  sandbox: boolean;
+  order: {
+    plan: Uppercase<PromotionPlanId>;
+    status: "PENDING" | "FULFILLED" | "EXPIRED" | "REVIEW_REQUIRED";
+    amountCents: number;
+    expiresAt: string;
+    paidAt: string | null;
+  } | null;
+};
+
+export function getPromotionCheckout(
+  token: string | null,
+  event: OrganizerEvent,
+) {
+  return request<PromotionCheckoutStatus>(
+    token,
+    organizationPath(event.organizationId) +
+      "/" +
+      encodeURIComponent(event.id) +
+      "/promotion-checkout",
+  );
+}
+export function startPromotionCheckout(
+  token: string | null,
+  event: OrganizerEvent,
+  plan: PromotionPlanId,
+) {
+  return request<{ url: string }>(
+    token,
+    organizationPath(event.organizationId) +
+      "/" +
+      encodeURIComponent(event.id) +
+      "/promotion-checkout",
+    "POST",
+    { plan: plan.toUpperCase() },
+  );
+}

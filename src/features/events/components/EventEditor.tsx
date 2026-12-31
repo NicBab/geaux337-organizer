@@ -29,6 +29,7 @@ import { EventImageField } from "./EventImageField";
 import { TicketModeFields } from "./TicketModeFields";
 import { promotionStatusLabel } from "../event-promotions";
 import { formatShortDay, formatTime } from "@/lib/dates";
+import { PromotionCheckout } from "./PromotionCheckout";
 import { PromotionFields } from "./PromotionFields";
 import { EventMetrics } from "./EventMetrics";
 import { EventStatusBadge } from "./EventStatusBadge";
@@ -255,8 +256,8 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                 </p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Complimentary and enabled development test placements are shown
-                here. Paid checkout is not connected.
+                Verified sandbox and complimentary promotion placements are
+                shown here.
               </p>
             </Card>
           )}
@@ -265,6 +266,13 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
             onChange={(plan) => set("promotion_plan", plan)}
             disabled={complete}
           />
+          {event && (
+            <PromotionCheckout
+              event={event}
+              plan={values.promotion_plan}
+              disabled={!editable}
+            />
+          )}
         </fieldset>
         <div className="min-w-0 space-y-5">
           <EventImageField
@@ -318,7 +326,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <CalendarDays className="size-3.5 shrink-0" />
                     {values.schedule.length > 1
-                      ? `${values.schedule.length} scheduled days`
+                      ? `${values.schedule.length} scheduled time slots`
                       : values.schedule[0]?.startLocal || values.startLocal
                         ? (
                             values.schedule[0]?.startLocal || values.startLocal

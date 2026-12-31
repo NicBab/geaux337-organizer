@@ -34,7 +34,9 @@ export function EventCalendar() {
           : [{ startsAt: e.start_time, endsAt: e.end_time }];
         for (const slot of slots) {
           const key = format(chicagoDay(slot.startsAt), "yyyy-MM-dd");
-          result.set(key, [...(result.get(key) ?? []), e]);
+          const dayEvents = result.get(key) ?? [];
+          if (!dayEvents.some((event) => event.id === e.id))
+            result.set(key, [...dayEvents, e]);
         }
       }
     return result;
@@ -162,13 +164,23 @@ export function EventCalendar() {
                   className="block rounded-xl border border-border p-3 hover:bg-muted"
                 >
                   <p className="text-xs font-medium text-brand">
-                    {formatTime(
-                      event.schedule?.find(
-                        (slot) =>
-                          format(chicagoDay(slot.startsAt), "yyyy-MM-dd") ===
-                          selected,
-                      )?.startsAt ?? event.start_time,
-                    )}
+                    {event.schedule?.length
+                      ? event.schedule
+                          .filter(
+                            (slot) =>
+                              format(
+                                chicagoDay(slot.startsAt),
+                                "yyyy-MM-dd",
+                              ) === selected,
+                          )
+                          .map(
+                            (slot) =>
+                              formatTime(slot.startsAt) +
+                              " – " +
+                              formatTime(slot.endsAt),
+                          )
+                          .join(" · ")
+                      : formatTime(event.start_time)}
                   </p>
                   <p className="mt-1 text-sm font-semibold">{event.title}</p>
                   <p className="mb-2 mt-1 text-xs text-muted-foreground">

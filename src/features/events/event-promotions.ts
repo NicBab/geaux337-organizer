@@ -61,7 +61,9 @@ export function promotionStatusLabel(
       ACTIVE:
         grant.source === "DEVELOPMENT"
           ? "Active · development test"
-          : "Active · complimentary",
+          : grant.source === "STRIPE_TEST"
+            ? "Active · Stripe sandbox"
+            : "Active · complimentary",
       EXPIRED: "Expired",
       REVOKED: "Revoked",
       INACTIVE: "Inactive",

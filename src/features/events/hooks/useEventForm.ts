@@ -135,16 +135,27 @@ export function useEventForm(event?: OrganizerEvent) {
       endsAt: utcDate(slot.endLocal),
     }));
     if (
-      schedule.some(
-        (slot, i) =>
+      schedule.length > 31 ||
+      schedule.some((slot, i) => {
+        const local = snapshot.schedule[i]!;
+        const startDay = Date.parse(local.startLocal.slice(0, 10));
+        const endDay = Date.parse(local.endLocal.slice(0, 10));
+        const previous = snapshot.schedule[i - 1];
+        return (
           !slot.startsAt ||
           !slot.endsAt ||
           slot.endsAt <= slot.startsAt ||
-          (i > 0 && slot.startsAt < schedule[i - 1]!.endsAt),
-      )
+          endDay - startDay > 86400000 ||
+          (i > 0 && slot.startsAt < schedule[i - 1]!.endsAt) ||
+          (!!previous &&
+            ![0, 86400000].includes(
+              startDay - Date.parse(previous.startLocal.slice(0, 10)),
+            ))
+        );
+      })
     )
       next.schedule =
-        "Enter valid, non-overlapping start and end times for every day.";
+        "Enter up to 31 valid, ordered, non-overlapping time slots on the same or consecutive days.";
     const start = schedule[0]?.startsAt ?? utcDate(snapshot.startLocal),
       end = schedule.at(-1)?.endsAt ?? utcDate(snapshot.endLocal);
     if (mustComplete && !snapshot.description.trim())
