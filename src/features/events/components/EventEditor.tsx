@@ -11,7 +11,9 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { startPromotionCheckout } from "../api/event-catalog";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -27,7 +29,11 @@ import { EventDetailsFields } from "./EventDetailsFields";
 import { EventScheduleFields } from "./EventScheduleFields";
 import { EventImageField } from "./EventImageField";
 import { TicketModeFields } from "./TicketModeFields";
-import { promotionStatusLabel } from "../event-promotions";
+import {
+  getPromotionPlan,
+  promotionPrice,
+  promotionStatusLabel,
+} from "../event-promotions";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { PromotionCheckout } from "./PromotionCheckout";
 import { PromotionFields } from "./PromotionFields";
@@ -64,6 +70,9 @@ export function EventEditor({ eventId }: { eventId?: string }) {
 }
 function EditorForm({ event }: { event?: OrganizerEvent }) {
   const router = useRouter();
+  const { getToken } = useAuth();
+  const submitting = useRef(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const { save, cancel, owners, busy, unavailable } = useEventCatalog();
   const [original, setOriginal] = useState(event);
   const [organizationId, setOrganizationId] = useState(
@@ -86,19 +95,37 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
   const [notice, setNotice] = useState("");
   const blocked = values.ticket_mode === "native";
   const promoted = values.promotion_plan !== "standard";
+  const grantStatus = original?.promotionGrant?.status;
+  const checkoutSelected =
+    promoted &&
+    grantStatus !== "ACTIVE" &&
+    grantStatus !== "REVOKED" &&
+    grantStatus !== "INACTIVE";
+  const checkoutPrice = promotionPrice(
+    getPromotionPlan(values.promotion_plan).cents,
+  );
   const complete = !!event && !["draft", "published"].includes(event.status);
   const canCancel =
     !!event && ["draft", "published", "pending_review"].includes(event.status);
   const editable =
-    !unavailable && !busy && !batch.busy && !image.uploading && !complete;
+    !unavailable &&
+    !busy &&
+    !checkoutBusy &&
+    !batch.busy &&
+    !image.uploading &&
+    !complete;
   async function submitBatch(status: "draft" | "published") {
-    if (!editable || event || !organizationId) return;
+    if (!editable || original || !organizationId) return;
     if (await batch.submit(status)) router.push("/events");
   }
 
   async function apply(status: "draft" | "published", another = false) {
     setNotice("");
-    if (!editable || (original?.status === "published" && status === "draft"))
+    if (
+      submitting.current ||
+      !editable ||
+      (original?.status === "published" && status === "draft")
+    )
       return;
     if (!organizationId) {
       setNotice("Select an organization before saving.");
@@ -115,8 +142,41 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
       setNotice("Please review the marked fields before continuing.");
       return;
     }
+    submitting.current = true;
+    setCheckoutBusy(true);
     try {
       const result = await save(organizationId, input, original);
+      if (status === "published" && checkoutSelected) {
+        setOriginal(result);
+        // Saving creates the event identity first. A failed checkout must not
+        // retry the creation or lose the published listing.
+        if (result.promotionGrant?.status === "ACTIVE") {
+          setNotice("Event published. Promotion is already active.");
+          if (!event) router.push(`/events/${result.id}`);
+          return;
+        }
+        try {
+          const checkout = await startPromotionCheckout(
+            await getToken(),
+            result,
+            values.promotion_plan,
+          );
+          window.location.assign(checkout.url);
+          return;
+        } catch (error) {
+          if (!event && !original) {
+            router.replace(`/events/${result.id}?promotion=retry`);
+          }
+          setNotice(
+            "Event saved. Checkout could not open: " +
+              (error instanceof Error
+                ? error.message
+                : "Unable to open checkout.") +
+              " Resume checkout below.",
+          );
+          return;
+        }
+      }
       if (another) {
         resetForAnother();
         setNotice(
@@ -134,6 +194,9 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
       setNotice(
         error instanceof Error ? error.message : "Unable to save event.",
       );
+    } finally {
+      submitting.current = false;
+      setCheckoutBusy(false);
     }
   }
   async function remove() {
@@ -216,7 +279,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   if (values.imageId) selectImage(null);
                   setOrganizationId(e.target.value);
                 }}
-                disabled={!!event || busy || batch.active}
+                disabled={!!original || busy || batch.active}
                 className="mt-2 w-full"
               >
                 <option value="">Select organization</option>
@@ -238,21 +301,21 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
             organizationId={organizationId}
           />
           <TicketModeFields values={values} errors={errors} onChange={set} />
-          {event && (
+          {original && (
             <Card className="p-4">
               <h2 className="text-sm font-semibold">Current promotion</h2>
               <p className="mt-2 text-xs text-muted-foreground">
                 {promotionStatusLabel(
-                  event.promotion_plan,
-                  event.promotionGrant,
+                  original.promotion_plan,
+                  original.promotionGrant,
                 )}
               </p>
-              {event.promotionGrant && (
+              {original.promotionGrant && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {formatShortDay(event.promotionGrant.startsAt)} ·{" "}
-                  {formatTime(event.promotionGrant.startsAt)} to{" "}
-                  {formatShortDay(event.promotionGrant.endsAt)} ·{" "}
-                  {formatTime(event.promotionGrant.endsAt)} Central
+                  {formatShortDay(original.promotionGrant.startsAt)} ·{" "}
+                  {formatTime(original.promotionGrant.startsAt)} to{" "}
+                  {formatShortDay(original.promotionGrant.endsAt)} ·{" "}
+                  {formatTime(original.promotionGrant.endsAt)} Central
                 </p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
@@ -264,13 +327,31 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
           <PromotionFields
             value={values.promotion_plan}
             onChange={(plan) => set("promotion_plan", plan)}
-            disabled={complete}
+            disabled={
+              complete ||
+              grantStatus === "ACTIVE" ||
+              grantStatus === "REVOKED" ||
+              grantStatus === "INACTIVE"
+            }
           />
-          {event && (
+          {grantStatus === "ACTIVE" && (
+            <p className="text-xs text-muted-foreground">
+              An existing promotion is active; no additional payment is needed.
+            </p>
+          )}
+          {grantStatus === "REVOKED" && (
+            <p className="text-xs text-muted-foreground">
+              This promotion was revoked. Contact Geaux337 support before
+              purchasing again.
+            </p>
+          )}
+          {original && (
             <PromotionCheckout
-              event={event}
+              event={original}
               plan={values.promotion_plan}
-              disabled={!editable}
+              disabled={
+                !editable || original.promotion_plan !== values.promotion_plan
+              }
             />
           )}
         </fieldset>
@@ -354,7 +435,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
               )}
             </div>
           </Card>
-          {!event && (
+          {!original && (
             <EventBatchQueue
               batch={batch}
               disabled={!editable || !organizationId}
@@ -384,7 +465,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   <Save className="size-4" />
                   Save draft
                 </Button>
-                {!event && (
+                {!original && (
                   <Button
                     type="button"
                     variant="outline"
@@ -394,7 +475,7 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                     Save draft &amp; create another
                   </Button>
                 )}
-                {!event && (
+                {!original && !checkoutSelected && (
                   <Button
                     type="button"
                     variant="outline"
@@ -414,11 +495,15 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                   }
                 >
                   <Send className="size-4" />
-                  {busy
+                  {busy || checkoutBusy
                     ? "Saving…"
-                    : original?.status === "published"
-                      ? "Save changes"
-                      : "Publish event"}
+                    : checkoutSelected
+                      ? (original?.status === "published"
+                          ? "Save & checkout · "
+                          : "Publish & checkout · ") + checkoutPrice
+                      : original?.status === "published"
+                        ? "Save changes"
+                        : "Publish event"}
                 </Button>
                 {canCancel && event && (
                   <Button

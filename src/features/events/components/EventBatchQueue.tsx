@@ -115,8 +115,8 @@ export function EventBatchQueue({
       )}
       {batch.active && (
         <p className="text-xs text-muted-foreground">
-          Events save individually. Keep this form open until the batch
-          finishes.
+          Events save individually. Save paid-promotion events as drafts and
+          publish them individually to continue to checkout.
         </p>
       )}
       {batch.notice && (

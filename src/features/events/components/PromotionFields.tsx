@@ -74,8 +74,9 @@ export function PromotionFields({
         </span>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-        Publish or save the event normally. Eligible published events can use
-        checkout when enabled. Priority begins only after verified payment or an
+        Paid selections continue to secure Stripe checkout after saving the
+        event. If you cancel checkout, the listing stays published without a
+        paid promotion. Priority begins only after verified payment or an
         administrator grant.
       </p>
     </Card>

@@ -22,26 +22,67 @@ export function PromotionCheckout({
   disabled: boolean;
 }) {
   const { getToken } = useAuth();
+  const { id, organizationId } = event;
   const [status, setStatus] = useState<PromotionCheckoutStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [revision, setRevision] = useState(0);
+  const grantStatus = event.promotionGrant?.status;
   useEffect(() => {
     let active = true;
-    void getToken()
-      .then((token) => getPromotionCheckout(token, event))
-      .then((result) => {
-        if (active) setStatus(result);
-      })
-      .catch(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const returned = new URLSearchParams(window.location.search).get(
+      "promotion",
+    );
+    async function load() {
+      try {
+        const result = await getPromotionCheckout(await getToken(), {
+          id,
+          organizationId,
+        });
+        if (!active) return;
+        setStatus(result);
+        // Reload once to get the event's authoritative grant, not just the
+        // payment status. Never consider the return URL proof of payment.
+        if (
+          result.reconciled ||
+          (returned === "returned" &&
+            result.order?.status === "FULFILLED" &&
+            grantStatus !== "ACTIVE")
+        ) {
+          window.location.replace(window.location.pathname);
+          return;
+        }
+        if (returned === "retry")
+          setError(
+            result.enabled
+              ? "Event saved. Checkout could not open. Retry below."
+              : "Event saved. Stripe checkout is not enabled.",
+          );
+        else if (returned === "cancelled")
+          setError(
+            "Checkout cancelled. Your event remains published; resume the payment when ready.",
+          );
+        if (
+          returned === "returned" &&
+          result.order?.status === "PENDING" &&
+          ++attempts < 4
+        ) {
+          timer = setTimeout(() => void load(), 4000);
+        }
+      } catch {
         if (active)
           setError("Promotion checkout status unavailable. Refresh to retry.");
-      });
+      }
+    }
+    void load();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [getToken, event, revision]);
+  }, [getToken, id, organizationId, revision, grantStatus]);
   async function checkout() {
     if (writing.current) return;
     writing.current = true;
@@ -53,10 +94,7 @@ export function PromotionCheckout({
         event,
         plan,
       );
-      const url = new URL(result.url);
-      if (url.origin !== "https://checkout.stripe.com")
-        throw new Error("Invalid checkout destination.");
-      window.location.assign(url.href);
+      window.location.assign(result.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to open checkout.");
       setRevision((value) => value + 1);
@@ -75,6 +113,7 @@ export function PromotionCheckout({
   const pending = order?.status === "PENDING";
   const different = pending && order.plan !== plan.toUpperCase();
   const review = order?.status === "REVIEW_REQUIRED";
+  const revoked = event.promotionGrant?.status === "REVOKED";
   return (
     <Card className="space-y-3 p-4">
       <h2 className="text-sm font-semibold">
@@ -88,12 +127,19 @@ export function PromotionCheckout({
       {order && (
         <p className="text-sm" role="status">
           {order.status === "FULFILLED"
-            ? "Test payment verified."
+            ? revoked
+              ? "Payment verified, but the promotion was revoked. Contact Geaux337 support."
+              : "Test payment verified."
             : order.status === "PENDING"
               ? "Awaiting checkout or payment confirmation."
               : order.status === "REVIEW_REQUIRED"
                 ? "Payment received; promotion requires support review."
                 : "Previous checkout expired."}
+        </p>
+      )}
+      {revoked && (
+        <p className="text-xs text-muted-foreground" role="status">
+          This promotion was revoked. Contact Geaux337 before purchasing again.
         </p>
       )}
       {different && (
@@ -114,6 +160,8 @@ export function PromotionCheckout({
             busy ||
             !event.promotionEligible ||
             event.promotionGrant?.status === "ACTIVE" ||
+            event.promotionGrant?.status === "INACTIVE" ||
+            revoked ||
             plan === "standard" ||
             different ||
             review

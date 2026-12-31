@@ -252,6 +252,7 @@ export async function duplicateEvent(
 export type PromotionCheckoutStatus = {
   enabled: boolean;
   sandbox: boolean;
+  reconciled?: boolean;
   order: {
     plan: Uppercase<PromotionPlanId>;
     status: "PENDING" | "FULFILLED" | "EXPIRED" | "REVIEW_REQUIRED";
@@ -263,7 +264,7 @@ export type PromotionCheckoutStatus = {
 
 export function getPromotionCheckout(
   token: string | null,
-  event: OrganizerEvent,
+  event: Pick<OrganizerEvent, "id" | "organizationId">,
 ) {
   return request<PromotionCheckoutStatus>(
     token,
@@ -273,12 +274,12 @@ export function getPromotionCheckout(
       "/promotion-checkout",
   );
 }
-export function startPromotionCheckout(
+export async function startPromotionCheckout(
   token: string | null,
   event: OrganizerEvent,
   plan: PromotionPlanId,
 ) {
-  return request<{ url: string }>(
+  const result = await request<{ url: string }>(
     token,
     organizationPath(event.organizationId) +
       "/" +
@@ -287,4 +288,8 @@ export function startPromotionCheckout(
     "POST",
     { plan: plan.toUpperCase() },
   );
+  const url = new URL(result.url);
+  if (url.origin !== "https://checkout.stripe.com")
+    throw new Error("Invalid checkout destination.");
+  return { url: url.href };
 }

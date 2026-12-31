@@ -71,6 +71,15 @@ export function useEventBatch(
       );
       return false;
     }
+    if (
+      intent === "published" &&
+      pending.some((entry) => entry.values.promotion_plan !== "standard")
+    ) {
+      setNotice(
+        "Save paid-promotion events as drafts, then publish and checkout individually. Bulk publishing is for standard listings.",
+      );
+      return false;
+    }
     const inputs = pending.map((entry) =>
       form.build(intent, entry.values, false),
     );
