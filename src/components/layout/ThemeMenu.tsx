@@ -15,7 +15,8 @@ export function ThemeMenu() {
         <button
           type="button"
           aria-label="Appearance"
-          className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-card hover:bg-muted"
+          title="Appearance"
+          className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Sun className="h-[18px] w-[18px] dark:hidden" />
           <Moon className="hidden h-[18px] w-[18px] dark:block" />
