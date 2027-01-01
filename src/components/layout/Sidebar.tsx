@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   Ticket,
+  CreditCard,
   Settings,
   Users,
   Globe,
@@ -26,6 +27,7 @@ const main = [
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
 ];
 const manage = [
+  { href: "/payments", label: "Purchase history", icon: CreditCard },
   { href: "/team", label: "Team", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

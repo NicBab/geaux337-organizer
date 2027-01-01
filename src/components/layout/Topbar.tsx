@@ -15,6 +15,7 @@ const titles: Record<string, string> = {
   "/analytics": "Analytics",
   "/team": "Team",
   "/settings": "Settings",
+  "/payments": "Purchase history",
 };
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const pathname = usePathname();
