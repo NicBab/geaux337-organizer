@@ -1,5 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
+import { SortableTableHeader } from "@/components/ui/SortableTableHeader";
+import {
+  sortTableRows,
+  type TableSort,
+  type SortValue,
+} from "@/lib/table-sort";
 import { promotionStatusLabel } from "../event-promotions";
 import { useRouter } from "next/navigation";
 import {
@@ -14,18 +21,57 @@ import { EventStatusBadge } from "./EventStatusBadge";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { categoryLabel } from "../event-categories";
+const sortValues: Record<string, (event: OrganizerEvent) => SortValue> = {
+  title: (event) => event.title,
+  date: (event) => Date.parse(event.start_time ?? ""),
+  status: (event) =>
+    event.status === "pending_review" ? "In review" : event.status,
+  ticketing: (event) =>
+    ({
+      external: "External",
+      native: "Native (future)",
+      at_door: "At door",
+      unknown: "Unconfirmed",
+      none: "Free",
+    })[event.ticket_mode],
+  views: (event) => event.views,
+};
 export function EventTable({
   events,
   compact = false,
   onDuplicate,
   duplicateDisabled = false,
+  sort,
+  onSort,
 }: {
   events: OrganizerEvent[];
   compact?: boolean;
   onDuplicate?: (event: OrganizerEvent) => void;
   duplicateDisabled?: boolean;
+  sort?: TableSort;
+  onSort?: (sort: TableSort) => void;
 }) {
   const router = useRouter();
+  const [localSort, setLocalSort] = useState<TableSort | null>(null);
+  const activeSort = sort ?? localSort;
+  const sorted = sortTableRows(
+    events,
+    activeSort,
+    activeSort ? sortValues[activeSort.column] : undefined,
+  );
+  const header = (
+    column: string,
+    title: string,
+    className = "px-3 py-3 font-medium",
+  ) => (
+    <SortableTableHeader
+      column={column}
+      title={title}
+      sort={activeSort}
+      onSort={onSort ?? setLocalSort}
+      className={className}
+    />
+  );
   return events.length === 0 ? (
     <div className="flex min-h-44 flex-col items-center justify-center p-6 text-center">
       <CalendarDays className="mb-3 h-7 w-7 text-muted-foreground" />
@@ -39,13 +85,13 @@ export function EventTable({
       <table className="w-full min-w-[610px] border-collapse text-left text-[13px]">
         <thead className="border-y border-border bg-muted/40 text-[11px] font-medium text-muted-foreground">
           <tr>
-            <th className="px-4 py-3 font-medium">Event</th>
-            <th className="px-3 py-3 font-medium">Date &amp; time</th>
-            <th className="px-3 py-3 font-medium">Status</th>
+            {header("title", "Event", "px-4 py-3 font-medium")}
+            {header("date", "Date & time")}
+            {header("status", "Status")}
             {!compact && (
               <>
-                <th className="px-3 py-3 font-medium">Ticketing</th>
-                <th className="px-3 py-3 text-right font-medium">Views</th>
+                {header("ticketing", "Ticketing")}
+                {header("views", "Views", "px-3 py-3 text-right font-medium")}
               </>
             )}
             <th className="px-4 py-3 text-right font-medium">
@@ -54,7 +100,7 @@ export function EventTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {events.map((event) => (
+          {sorted.map((event) => (
             <tr
               key={event.id}
               onClick={() => router.push(`/events/${event.id}`)}

@@ -1,6 +1,5 @@
-import { getSalesCatalog } from "@/features/tickets/api/ticket-catalog";
-import { TicketSalesPage } from "@/features/tickets/components/TicketSalesPage";
+import { TicketingComingSoon } from "@/features/tickets/components/TicketingComingSoon";
 export const metadata = { title: "Ticketing" };
-export default async function Page() {
-  return <TicketSalesPage catalog={await getSalesCatalog()} />;
+export default function Page() {
+  return <TicketingComingSoon />;
 }

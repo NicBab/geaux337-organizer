@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import type { TableSort } from "@/lib/table-sort";
 import { Search, X, RefreshCw } from "lucide-react";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { Button } from "@/components/ui/Button";
@@ -19,26 +20,21 @@ export function EventListPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
-  const [order, setOrder] = useState("date");
+  const [order, setOrder] = useState<TableSort>({
+    column: "date",
+    direction: "asc",
+  });
   const filtered = useMemo(
     () =>
-      events
-        .filter(
-          (event) =>
-            (status === "all" || event.status === status) &&
-            (category === "all" || event.category === category) &&
-            `${event.title} ${event.city} ${event.venue_name}`
-              .toLowerCase()
-              .includes(search.trim().toLowerCase()),
-        )
-        .sort((a, b) =>
-          order === "title"
-            ? a.title.localeCompare(b.title)
-            : order === "views"
-              ? (b.views ?? 0) - (a.views ?? 0)
-              : (a.start_time || "9999").localeCompare(b.start_time || "9999"),
-        ),
-    [events, search, status, category, order],
+      events.filter(
+        (event) =>
+          (status === "all" || event.status === status) &&
+          (category === "all" || event.category === category) &&
+          `${event.title} ${event.city} ${event.venue_name}`
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+      ),
+    [events, search, status, category],
   );
   return (
     <>
@@ -116,12 +112,27 @@ export function EventListPage() {
           </Select>
           <Select
             aria-label="Sort events"
-            value={order}
-            onChange={(e) => setOrder(e.target.value)}
+            value={order.column + ":" + order.direction}
+            onChange={(e) => {
+              const [column, direction] = e.target.value.split(":");
+              setOrder({
+                column,
+                direction: direction === "desc" ? "desc" : "asc",
+              });
+            }}
           >
-            <option value="date">By date</option>
-            <option value="title">By name</option>
-            <option value="views">By views</option>
+            {[
+              ["date", "Date"],
+              ["title", "Name"],
+              ["status", "Status"],
+              ["ticketing", "Ticketing"],
+              ["views", "Views"],
+            ].map(([column, label]) => (
+              <optgroup key={column} label={label}>
+                <option value={column + ":asc"}>{label} ↑</option>
+                <option value={column + ":desc"}>{label} ↓</option>
+              </optgroup>
+            ))}
           </Select>
           {(search || status !== "all" || category !== "all") && (
             <Button
@@ -152,6 +163,8 @@ export function EventListPage() {
         {!unavailable && (
           <EventTable
             events={filtered}
+            sort={order}
+            onSort={setOrder}
             onDuplicate={(event) => void duplication.copy(event)}
             duplicateDisabled={duplication.disabled}
           />

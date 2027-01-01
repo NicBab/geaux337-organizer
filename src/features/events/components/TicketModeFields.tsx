@@ -42,7 +42,7 @@ const options = [
   {
     mode: "native",
     title: "Geaux337 ticketing",
-    description: "Limited spots and in-app ticket purchases.",
+    description: "Coming in a future release. Not available in this beta.",
     icon: Ticket,
   },
 ] satisfies {
@@ -64,10 +64,13 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
           <label
             key={mode}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
-              values.ticket_mode === mode
+              "flex items-start gap-3 rounded-xl border p-3.5 transition-colors",
+              mode === "native"
+                ? "cursor-not-allowed border-border bg-muted/30 opacity-70"
+                : "cursor-pointer",
+              mode !== "native" && values.ticket_mode === mode
                 ? "border-brand/70 bg-brand-soft"
-                : "border-border hover:bg-muted/50",
+                : mode !== "native" && "border-border hover:bg-muted/50",
             )}
           >
             <input
@@ -75,6 +78,7 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
               name="ticket-mode"
               value={mode}
               checked={values.ticket_mode === mode}
+              disabled={mode === "native"}
               onChange={() => onChange("ticket_mode", mode)}
               className="mt-1 accent-[hsl(var(--brand))]"
             />
@@ -163,80 +167,13 @@ export function TicketModeFields({ values, errors, onChange }: Props) {
         </div>
       )}
       {values.ticket_mode === "native" && (
-        <div className="mt-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="capacity">
-                Available spots <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="capacity"
-                type="number"
-                min="1"
-                step="1"
-                value={values.capacity}
-                onChange={(e) => onChange("capacity", e.target.value)}
-                placeholder="12"
-                className="mt-2 h-11 rounded-xl bg-background"
-                aria-invalid={!!errors.capacity}
-              />
-              {errors.capacity && (
-                <p role="alert" className="mt-1.5 text-xs text-destructive">
-                  {errors.capacity}
-                </p>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="native-price">Price per spot ($)</Label>
-              <Input
-                id="native-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.price}
-                onChange={(e) => onChange("price", e.target.value)}
-                placeholder="25.00"
-                className="mt-2 h-11 rounded-xl bg-background"
-                aria-invalid={!!errors.price}
-              />
-              {errors.price && (
-                <p role="alert" className="mt-1.5 text-xs text-destructive">
-                  {errors.price}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="mt-4">
-            <Label htmlFor="max-per-order">Maximum tickets per order</Label>
-            <Input
-              id="max-per-order"
-              type="number"
-              min="1"
-              max="100"
-              step="1"
-              value={values.max_per_order}
-              onChange={(event) =>
-                onChange("max_per_order", event.target.value)
-              }
-              aria-invalid={!!errors.max_per_order}
-              className="mt-2 h-11 max-w-[220px] rounded-xl bg-background"
-            />
-            {errors.max_per_order && (
-              <p role="alert" className="mt-1.5 text-xs text-destructive">
-                {errors.max_per_order}
-              </p>
-            )}
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Checkout will also be limited to remaining spots.
-            </p>
-          </div>
-          <div className="mt-4 flex gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            Native payments and organizer payouts will require Stripe Connect.
-            You can preview capacity and pricing now, but cannot publish a
-            native-ticket event.
-          </div>
-        </div>
+        <p
+          role="status"
+          className="mt-5 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
+        >
+          This draft uses future native ticketing. Select another ticketing
+          method before publishing.
+        </p>
       )}
     </Card>
   );

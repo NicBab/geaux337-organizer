@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import {
   ShieldCheck,
   ScanLine,
@@ -9,7 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { PageHeading } from "@/components/layout/PageHeading";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { Label } from "@/components/ui/Label";
@@ -104,13 +103,13 @@ export function TeamPage({
         description="Manage staff membership and ticket check-in permissions."
         actions={
           <>
-            <Link
-              href="/staff"
-              prefetch={false}
-              className={buttonClass("outline")}
+            <Button
+              variant="outline"
+              disabled
+              title="Available with native ticketing in a future release"
             >
-              <ScanLine className="size-4" /> Staff dashboard
-            </Link>
+              <ScanLine className="size-4" /> Staff check-in — coming soon
+            </Button>
             <Button
               variant="outline"
               disabled={team.loading || busy}

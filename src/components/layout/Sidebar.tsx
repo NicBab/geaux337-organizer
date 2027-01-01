@@ -41,6 +41,18 @@ export function Sidebar({
   const pathname = usePathname();
   function nav(items: typeof main) {
     return items.map(({ href, label, icon: Icon }) => {
+      if (href === "/ticketing")
+        return (
+          <span
+            key={href}
+            aria-disabled="true"
+            className="flex h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium text-muted-foreground opacity-70"
+          >
+            <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+            <span className="flex-1">{label}</span>
+            <span className="text-[10px]">Coming soon</span>
+          </span>
+        );
       const active =
         href === "/"
           ? pathname === "/"
