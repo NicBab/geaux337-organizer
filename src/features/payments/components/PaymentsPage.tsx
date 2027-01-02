@@ -58,8 +58,14 @@ export function PaymentsPage() {
         description="Review promotion purchases and receipts for organizations you own."
       />
       <Card className="mb-4 p-4 text-sm text-muted-foreground">
-        <strong className="text-foreground">Sandbox payments</strong> ·
-        Promotional purchases only. No live charges or native ticket sales.{" "}
+        <strong className="text-foreground">
+          {data
+            ? data.sandbox
+              ? "Sandbox payments"
+              : "Live payments"
+            : "Stripe payments"}
+        </strong>{" "}
+        · Promotional purchases only. Native ticketing is not available.{" "}
         {data && !data.providerEnabled
           ? " Stripe administration is not configured."
           : ""}

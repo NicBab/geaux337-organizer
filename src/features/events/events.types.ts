@@ -16,7 +16,7 @@ export type PromotionGrant = {
   startsAt: string;
   endsAt: string;
   status: "ACTIVE" | "EXPIRED" | "REVOKED" | "INACTIVE";
-  source: "COMPLIMENTARY" | "DEVELOPMENT" | "STRIPE_TEST";
+  source: "COMPLIMENTARY" | "DEVELOPMENT" | "STRIPE_TEST" | "STRIPE_LIVE";
 };
 export type TicketMode = "none" | "external" | "native" | "at_door" | "unknown";
 export type OrganizerEvent = {

@@ -319,8 +319,8 @@ function EditorForm({ event }: { event?: OrganizerEvent }) {
                 </p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Verified sandbox and complimentary promotion placements are
-                shown here.
+                Verified paid and complimentary promotion placements are shown
+                here.
               </p>
             </Card>
           )}

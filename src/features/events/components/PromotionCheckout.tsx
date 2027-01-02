@@ -118,18 +118,25 @@ export function PromotionCheckout({
     <Card className="space-y-3 p-4">
       <h2 className="text-sm font-semibold">
         Promotion checkout{" "}
-        <span className="font-normal text-muted-foreground">· Sandbox</span>
+        <span className="font-normal text-muted-foreground">
+          · {status.sandbox ? "Sandbox" : "Live"}
+        </span>
       </h2>
       <p className="text-xs text-muted-foreground">
-        Test payments only. Placements end when the purchased period or event
-        ends, whichever comes first.
+        {status.sandbox
+          ? "Test payments only."
+          : "Real card payments. Confirm your purchase on Stripe."}{" "}
+        Placements end when the purchased period or event ends, whichever comes
+        first.
       </p>
       {order && (
         <p className="text-sm" role="status">
           {order.status === "FULFILLED"
             ? revoked
               ? "Payment verified, but the promotion was revoked. Contact Geaux337 support."
-              : "Test payment verified."
+              : status.sandbox
+                ? "Test payment verified."
+                : "Payment verified."
             : order.status === "PENDING"
               ? "Awaiting checkout or payment confirmation."
               : order.status === "REVIEW_REQUIRED"
@@ -172,7 +179,8 @@ export function PromotionCheckout({
             ? "Opening checkout…"
             : pending
               ? "Resume checkout"
-              : "Test checkout · " + promotionPrice(selected.cents)}
+              : (status.sandbox ? "Test checkout · " : "Checkout · ") +
+                promotionPrice(selected.cents)}
         </Button>
         <Button
           type="button"
